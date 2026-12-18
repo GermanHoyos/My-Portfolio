@@ -863,7 +863,7 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
               ]
             }),
             jsxs("div", {
-              className: "flex items-center justify-between sm:justify-end gap-2 sm:gap-3 text-xs font-mono pt-1 sm:pt-0 border-t sm:border-t-0 border-border/50",
+              className: "w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3 text-xs font-mono pt-2 sm:pt-0 border-t sm:border-t-0 border-border/50",
               children: [
                 jsx("span", {
                   className: "px-2.5 py-1 rounded-lg bg-muted/50 border border-border/50 text-emerald-400 font-semibold whitespace-nowrap",

@@ -3160,24 +3160,45 @@
     border-radius: 1.25rem !important;
   }
   @keyframes xpMobileCenter {
-    0% { opacity: 0; transform: translate(-50%, -40%) scale(0.85); }
-    18% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
-    78% { opacity: 1; transform: translate(-50%, -62%) scale(1); }
-    100% { opacity: 0; transform: translate(-50%, -74%) scale(0.95); }
+    0% {
+      opacity: 0;
+      transform: translate(-50%, -35%) scale(0.7);
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.3);
+    }
+    20% {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1.18);
+      box-shadow: 0 0 42px rgba(52, 211, 153, 0.85), 0 0 80px rgba(129, 140, 248, 0.55);
+    }
+    45% {
+      opacity: 1;
+      transform: translate(-50%, -54%) scale(1.06);
+      box-shadow: 0 0 32px rgba(52, 211, 153, 0.65), 0 0 60px rgba(192, 132, 252, 0.45);
+    }
+    80% {
+      opacity: 1;
+      transform: translate(-50%, -62%) scale(1.02);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -74%) scale(0.95);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0);
+    }
   }
   .xp-float-badge {
     position: fixed !important;
-    left: 50% !important;
-    top: 50% !important;
+    left: 50vw !important;
+    top: 48vh !important;
+    margin: 0 !important;
     z-index: 9998;
-    font-size: 1.35rem !important;
-    padding: 0.5rem 1.15rem;
+    font-size: 1.6rem !important;
+    padding: 0.65rem 1.4rem;
     border-radius: 9999px;
-    background: rgba(5, 8, 18, 0.9);
-    border: 1px solid rgba(52, 211, 153, 0.55);
-    box-shadow: 0 0 28px rgba(52, 211, 153, 0.35);
+    background: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.28), rgba(5, 8, 18, 0.94));
+    border: 2px solid rgba(52, 211, 153, 0.85);
+    text-shadow: 0 0 14px rgba(52, 211, 153, 0.85);
     white-space: nowrap;
-    animation: xpMobileCenter 1.15s ease-out forwards !important;
+    animation: xpMobileCenter 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
   }
   @keyframes toastMobileCenter {
     0% { opacity: 0; transform: translate(-50%, -40%) scale(0.9); }
@@ -3471,14 +3492,14 @@
   display: none;
 }
 @media (max-width: 639px) {
-  .ft-mobile-tabs {
-    display: flex;
+  .ft-trees-row {
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
   }
   .ft-tree-slot {
-    display: none;
-    max-width: 100%;
-  }
-  .ft-tree-slot.ft-tree-active {
-    display: flex;
+    flex: none;
+    width: 100%;
+    max-width: 320px;
   }
 }

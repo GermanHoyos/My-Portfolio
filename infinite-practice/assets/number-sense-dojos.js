@@ -244,25 +244,12 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
         trees.length > 0 && jsxs("div", {
           className: "w-full bg-muted/50 border border-border/50 rounded-2xl p-4 flex flex-col items-center gap-4",
           children: [
-            // Mobile tab switcher when there are 2+ numbers
-            trees.length > 1 && jsx("div", {
-              className: "ft-mobile-tabs flex flex-wrap justify-center gap-2",
-              children: trees.map((t, idx) => {
-                const done = isTreeComplete(t);
-                return jsxs("button", {
-                  type: "button",
-                  onClick: () => setActiveTreeIdx(idx),
-                  className: `px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition ${activeTreeIdx === idx ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"}`,
-                  children: [t.val, done ? " ✓" : ""]
-                }, idx);
-              })
-            }),
-            // Desktop: all trees side-by-side; Mobile: active tabbed tree
+            // Desktop: all trees side-by-side; Mobile: all trees stacked vertically
             jsx("div", {
               className: "ft-trees-row w-full",
               children: trees.map((t, idx) =>
                 jsx("div", {
-                  className: `ft-tree-slot ${idx === activeTreeIdx ? "ft-tree-active" : ""}`,
+                  className: "ft-tree-slot",
                   children: jsx(FactorTreeNode, {
                     node: t,
                     onSplit: nodeId => handleSplit(idx, nodeId)
@@ -520,25 +507,12 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
         trees.length > 0 && jsxs("div", {
           className: "w-full bg-muted/50 border border-border/50 rounded-2xl p-4 flex flex-col items-center gap-4",
           children: [
-            // Mobile tab switcher when there are 2+ numbers
-            trees.length > 1 && jsx("div", {
-              className: "ft-mobile-tabs flex flex-wrap justify-center gap-2",
-              children: trees.map((t, idx) => {
-                const done = isTreeComplete(t);
-                return jsxs("button", {
-                  type: "button",
-                  onClick: () => setActiveTreeIdx(idx),
-                  className: `px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition ${activeTreeIdx === idx ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"}`,
-                  children: [t.val, done ? " ✓" : ""]
-                }, idx);
-              })
-            }),
-            // Desktop: all trees side-by-side; Mobile: active tabbed tree
+            // Desktop: all trees side-by-side; Mobile: all trees stacked vertically
             jsx("div", {
               className: "ft-trees-row w-full",
               children: trees.map((t, idx) =>
                 jsx("div", {
-                  className: `ft-tree-slot ${idx === activeTreeIdx ? "ft-tree-active" : ""}`,
+                  className: "ft-tree-slot",
                   children: jsx(FactorTreeNode, {
                     node: t,
                     onSplit: nodeId => handleSplit(idx, nodeId)
@@ -1759,25 +1733,12 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
         trees.length > 0 && jsxs("div", {
           className: "w-full bg-muted/50 border border-border/50 rounded-2xl p-4 flex flex-col items-center gap-4",
           children: [
-            // Mobile tab switcher when there are 2+ numbers
-            trees.length > 1 && jsx("div", {
-              className: "ft-mobile-tabs flex flex-wrap justify-center gap-2",
-              children: trees.map((t, idx) => {
-                const done = isTreeComplete(t);
-                return jsxs("button", {
-                  type: "button",
-                  onClick: () => setActiveTreeIdx(idx),
-                  className: `px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition ${activeTreeIdx === idx ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"}`,
-                  children: [t.val, done ? " ✓" : ""]
-                }, idx);
-              })
-            }),
-            // Desktop: all trees side-by-side; Mobile: active tabbed tree
+            // Desktop: all trees side-by-side; Mobile: all trees stacked vertically
             jsx("div", {
               className: "ft-trees-row w-full",
               children: trees.map((t, idx) =>
                 jsx("div", {
-                  className: `ft-tree-slot ${idx === activeTreeIdx ? "ft-tree-active" : ""}`,
+                  className: "ft-tree-slot",
                   children: jsx(FactorTreeNode, {
                     node: t,
                     onSplit: nodeId => handleSplit(idx, nodeId)

@@ -231,6 +231,14 @@
     line-height: 1.6;
 }
 
+.project_09 {
+    grid-column: 2 / 10;
+    grid-row: 84 / 91;
+    background-color: var(--gb0);
+    position: relative;
+    line-height: 1.6;
+}
+
 /*
     inner divs for views of content
 */
@@ -431,7 +439,7 @@ html.js-img-manager img.img-loaded {
 
 .ResumeDiv {
     grid-column: 2 / 10; /* start at 2 end at 10 */
-    grid-row: 84 / 86;
+    grid-row: 93 / 95;
     background-color: transparent;
     position: relative;
     line-height: 1.6;

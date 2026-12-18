@@ -1,5 +1,5 @@
 import { createNumberSenseModules } from "./number-sense-dojos.js";
-import { createProgressionUI, loadProgress, recordAttempt, playTone, triggerStarburst } from "./progression.js";
+import { createProgressionUI, loadProgress, recordAttempt, playTone, triggerStarburst, getCareerStats } from "./progression.js";
 function ix(n,i) {
   for(var l=0; l<i.length; l++) {
     const r=i[l];
@@ -13030,22 +13030,22 @@ const pR= {
   ...HM,...pR,...aR,...yR
 },Di=jM(gR,UM),vR=`
 attribute vec2 position;
-varying vec2 uv;
+uniform float aspect;
+varying vec2 v_p;
 void main() {
-  uv = position * 0.5 + 0.5;
+  v_p = position * 0.5 * vec2(aspect, 1.0);
   gl_Position = vec4(position, 0.0, 1.0);
 }
 `,bR=`
 precision mediump float;
-varying vec2 uv;
+varying vec2 v_p;
 uniform float time;
 uniform float intensity;
-uniform vec2 resolution;
 uniform vec3 baseColor;
 uniform vec3 accentColor;
 
 void main() {
-  vec2 p = (uv - 0.5) * vec2(resolution.x / resolution.y, 1.0);
+  vec2 p = v_p;
   float t = time * 0.055;
   vec2 center = p - vec2(-0.18, 0.05);
   float radiusSquared = dot(center, center);
@@ -13079,9 +13079,16 @@ function $g(n,i,l) {
   return r?(n.shaderSource(r,l),n.compileShader(r),n.getShaderParameter(r,n.COMPILE_STATUS)?r:(n.deleteShader(r),null)):null
 }
 function mb( {
-  intensity:n=.2
+  intensity:n=.2,accentHex:ah=null
 }) {
-  const i=U.useRef(null);
+  const i=U.useRef(null),glAccentRef=U.useRef(null);
+  U.useEffect(()=> {
+    const ref=glAccentRef.current;
+    if(ref&&ah) {
+      const rgb=Yg(ah);
+      ref.gl.useProgram(ref.prog),ref.gl.uniform3fv(ref.loc,rgb)
+    }
+  },[ah]);
   return U.useEffect(()=> {
     const l=i.current;
     if(!l)return;
@@ -13116,9 +13123,10 @@ function mb( {
     u.bindBuffer(u.ARRAY_BUFFER,b),u.bufferData(u.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),u.STATIC_DRAW),u.useProgram(g);
     const S=u.getAttribLocation(g,"position");
     u.enableVertexAttribArray(S),u.vertexAttribPointer(S,2,u.FLOAT,!1,0,0);
-    const T=Yg(`hsl(${getComputedStyle(document.documentElement).getPropertyValue("--background")})`),w=Yg(`hsl(${getComputedStyle(document.documentElement).getPropertyValue("--primary")})`),M= {
-      time:u.getUniformLocation(g,"time"),intensity:u.getUniformLocation(g,"intensity"),resolution:u.getUniformLocation(g,"resolution"),baseColor:u.getUniformLocation(g,"baseColor"),accentColor:u.getUniformLocation(g,"accentColor")
+    const T=[0.015,0.02,0.04],w=ah?Yg(ah):Yg(`hsl(${getComputedStyle(document.documentElement).getPropertyValue("--primary")})`),M= {
+      time:u.getUniformLocation(g,"time"),intensity:u.getUniformLocation(g,"intensity"),aspect:u.getUniformLocation(g,"aspect"),baseColor:u.getUniformLocation(g,"baseColor"),accentColor:u.getUniformLocation(g,"accentColor")
     };
+    glAccentRef.current={gl:u,prog:g,loc:M.accentColor};
     u.uniform1f(M.intensity,n),u.uniform3fv(M.baseColor,T),u.uniform3fv(M.accentColor,w);
     const C=()=> {
       const {
@@ -13126,16 +13134,18 @@ function mb( {
       }
       =l.getBoundingClientRect();
       if(Y<=0||X<=0)return;
-      const I=Math.min(window.devicePixelRatio||1,1.5),z=Math.min(I,1440/Y,1100/X),K=Math.max(1,Math.floor(Y*z)),W=Math.max(1,Math.floor(X*z));
-      (l.width!==K||l.height!==W)&&(l.width=K,l.height=W,u?.viewport(0,0,K,W),u?.uniform2f(M.resolution,K,W))
-    },_=Y=> {
+      const I=Math.min(window.devicePixelRatio||1,1),z=Math.min(I,720/Y,540/X),K=Math.max(1,Math.floor(Y*z)),W=Math.max(1,Math.floor(X*z));
+      (l.width!==K||l.height!==W)&&(l.width=K,l.height=W,u?.viewport(0,0,K,W),u?.uniform1f(M.aspect,K/W))
+    };
+    let lastAmbDraw=0;
+    const _=Y=> {
       d||(d=Y),u?.uniform1f(M.time,r.matches?0:(Y-d)/1e3),u?.drawArrays(u.TRIANGLES,0,6)
     },B=Y=> {
       if(document.hidden) {
         f=0;
         return
       }
-      _(Y),r.matches||(f=window.requestAnimationFrame(B))
+      Y-lastAmbDraw>=33&&(lastAmbDraw=Y,_(Y)),r.matches||(f=window.requestAnimationFrame(B))
     },H=()=> {
       f&&window.cancelAnimationFrame(f),f=0,r.matches?_(0):document.hidden||(f=window.requestAnimationFrame(B))
     },$=()=> {
@@ -13144,7 +13154,7 @@ function mb( {
     return C(),H(),h=new ResizeObserver(C),h.observe(l),window.addEventListener("resize",C, {
       passive:!0
     }),document.addEventListener("visibilitychange",$),r.addEventListener("change",H),()=> {
-      f&&window.cancelAnimationFrame(f),h?.disconnect(),window.removeEventListener("resize",C),document.removeEventListener("visibilitychange",$),r.removeEventListener("change",H),u?.deleteBuffer(b),u?.deleteProgram(g),u?.deleteShader(p),u?.deleteShader(m)
+      f&&window.cancelAnimationFrame(f),glAccentRef.current=null,h?.disconnect(),window.removeEventListener("resize",C),document.removeEventListener("visibilitychange",$),r.removeEventListener("change",H),u?.deleteBuffer(b),u?.deleteProgram(g),u?.deleteShader(p),u?.deleteShader(m)
     }
   },[n]),L.jsx("canvas", {
     ref:i,className:"ambient-shader",style: {
@@ -13156,7 +13166,7 @@ function SR() {
   const [prog,setProg]=U.useState(()=>loadProgress()),n=Hc.filter(l=>l.category==="beginner"),ns=Hc.filter(l=>l.category==="numberSense"),i=Hc.filter(l=>l.category==="advanced");
   return L.jsxs("div", {
     className:"ambient-scene min-h-[100dvh] text-foreground pb-24",children:[L.jsx(mb, {
-      intensity:.4
+      intensity:.38,accentHex:getCareerStats(prog).current.tier.primary
     }),L.jsxs("div", {
       className:"ambient-content",children:[L.jsxs("header", {
         className:"max-w-5xl mx-auto px-6 py-16 md:py-24",children:[L.jsxs(Di.div, {
@@ -13185,7 +13195,7 @@ function SR() {
       }),L.jsx(progUI.HomeProgressHUD, {
         progress:prog,setProgress:setProg,allModules:Hc
       }),L.jsx(progUI.CareerRankBar, {
-        progress:prog
+        progress:prog,allModules:Hc
       }),L.jsxs("main", {
         className:"max-w-5xl mx-auto px-6 space-y-20",children:[L.jsx(Xg, {
           title:"Beginner",modules:n,delay:.2,progress:prog,icon:L.jsx(gA, {
@@ -14586,7 +14596,7 @@ function LC() {
     className:"min-h-[100dvh] bg-background flex items-center justify-center font-mono text-muted-foreground",children:"Loading..."
   });
   const handleRecordProgress=isCorrect=> {
-    const res=recordAttempt(prog,r.id,r.label,isCorrect,sessionStreak);
+    const res=recordAttempt(prog,r.id,r.label,isCorrect,sessionStreak,Hc);
     setProg(res.nextProgress),setSessionStreak(res.nextStreak),isCorrect&&(setPulseKey(pk=>pk+1),setLastReward({id:Date.now()+Math.random(),amount:res.gainedXp,mult:res.mult})),res.milestoneText?(setToast({id:Date.now()+Math.random(),text:res.milestoneText}),playTone(res.nextProgress.soundEnabled,"milestone"),triggerStarburst()):playTone(res.nextProgress.soundEnabled,isCorrect?"correct":"incorrect",res.nextStreak)
   },$=()=>p(!0),Y=()=> {
     p(!1),d(r.generate()),g(z=>z+1)
@@ -14595,7 +14605,7 @@ function LC() {
   },I=H&&B&&!C;
   return L.jsxs("div", {
     className:"ambient-scene min-h-[100dvh] text-foreground flex flex-col",children:[L.jsx(mb, {
-      intensity:.055
+      intensity:.2,accentHex:getCareerStats(prog).current.tier.primary
     }),L.jsxs("div", {
       className:"ambient-content flex min-h-[100dvh] flex-col",children:[I&&L.jsxs("div", {
         className:"fixed inset-0 z-50 bg-background flex flex-col items-center justify-center gap-6 px-8",children:[L.jsx(pA, {
@@ -14621,7 +14631,7 @@ function LC() {
         })]
       }),L.jsxs("main", {
         className:"practice-main flex-1 w-full px-6 flex flex-col items-center justify-center pb-24",children:[L.jsx(progUI.PracticeProgressHUD, {
-          progress:prog,setProgress:setProg,moduleId:r.id,sessionStreak:sessionStreak,lastReward:lastReward,toast:toast
+          progress:prog,setProgress:setProg,moduleId:r.id,allModules:Hc,sessionStreak:sessionStreak,lastReward:lastReward,toast:toast
         }),L.jsxs("div", {
           className:"practice-card w-full bg-card border border-border shadow-sm rounded-3xl p-8 md:p-14 flex flex-col relative",children:[pulseKey>0&&L.jsx("div", {
             className:"pointer-events-none absolute inset-0 rounded-3xl card-correct-pulse"

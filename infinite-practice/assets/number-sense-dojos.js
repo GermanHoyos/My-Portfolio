@@ -241,6 +241,61 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
             })
           ]
         }),
+        trees.length > 0 && jsxs("div", {
+          className: "w-full bg-muted/50 border border-border/50 rounded-2xl p-4 flex flex-col items-center gap-4",
+          children: [
+            // Mobile tab switcher when there are 2+ numbers
+            trees.length > 1 && jsx("div", {
+              className: "ft-mobile-tabs flex flex-wrap justify-center gap-2",
+              children: trees.map((t, idx) => {
+                const done = isTreeComplete(t);
+                return jsxs("button", {
+                  type: "button",
+                  onClick: () => setActiveTreeIdx(idx),
+                  className: `px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition ${activeTreeIdx === idx ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"}`,
+                  children: [t.val, done ? " ✓" : ""]
+                }, idx);
+              })
+            }),
+            // Desktop: all trees side-by-side; Mobile: active tabbed tree
+            jsx("div", {
+              className: "ft-trees-row w-full",
+              children: trees.map((t, idx) =>
+                jsx("div", {
+                  className: `ft-tree-slot ${idx === activeTreeIdx ? "ft-tree-active" : ""}`,
+                  children: jsx(FactorTreeNode, {
+                    node: t,
+                    onSplit: nodeId => handleSplit(idx, nodeId)
+                  })
+                }, `${t.val}-${idx}`)
+              )
+            }),
+            // Whiteboard Matching / Highest Power Rows once all trees are complete
+            trees.length >= 2 && trees.every(isTreeComplete) && (() => {
+              const vals = trees.map(t => t.val);
+              const { matchingHtml, highestHtml } = getMatchingAndHighestPower(vals);
+              const gcfVal = vals.reduce((acc, n) => gcd(acc, n));
+              const lcmVal = vals.reduce((acc, n) => lcm(acc, n));
+              return jsxs("div", {
+                className: "w-full max-w-md pt-3 border-t border-border/50 flex flex-col gap-1.5 text-center text-xs sm:text-sm font-mono",
+                children: [
+                  jsx("div", {
+                    className: "text-foreground",
+                    dangerouslySetInnerHTML: {
+                      __html: `<span class="text-muted-foreground">matching = </span>${matchingHtml}${revealed ? ` <span class="text-primary font-bold">= ${gcfVal} (GCF)</span>` : ` <span class="text-muted-foreground">= ?</span>`}`
+                    }
+                  }),
+                  jsx("div", {
+                    className: "text-foreground",
+                    dangerouslySetInnerHTML: {
+                      __html: `<span class="text-muted-foreground">highest power = </span>${highestHtml}${revealed ? ` <span class="text-primary font-bold">= ${lcmVal} (LCM)</span>` : ` <span class="text-muted-foreground">= ?</span>`}`
+                    }
+                  })
+                ]
+              });
+            })()
+          ]
+        }),
         !revealed
           ? jsx(RevealButton, { onClick: () => setRevealed(true) })
           : jsxs("div", {
@@ -460,6 +515,61 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
               className: "text-xs md:text-sm text-muted-foreground max-w-xl",
               children: question.hint
             })
+          ]
+        }),
+        trees.length > 0 && jsxs("div", {
+          className: "w-full bg-muted/50 border border-border/50 rounded-2xl p-4 flex flex-col items-center gap-4",
+          children: [
+            // Mobile tab switcher when there are 2+ numbers
+            trees.length > 1 && jsx("div", {
+              className: "ft-mobile-tabs flex flex-wrap justify-center gap-2",
+              children: trees.map((t, idx) => {
+                const done = isTreeComplete(t);
+                return jsxs("button", {
+                  type: "button",
+                  onClick: () => setActiveTreeIdx(idx),
+                  className: `px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition ${activeTreeIdx === idx ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"}`,
+                  children: [t.val, done ? " ✓" : ""]
+                }, idx);
+              })
+            }),
+            // Desktop: all trees side-by-side; Mobile: active tabbed tree
+            jsx("div", {
+              className: "ft-trees-row w-full",
+              children: trees.map((t, idx) =>
+                jsx("div", {
+                  className: `ft-tree-slot ${idx === activeTreeIdx ? "ft-tree-active" : ""}`,
+                  children: jsx(FactorTreeNode, {
+                    node: t,
+                    onSplit: nodeId => handleSplit(idx, nodeId)
+                  })
+                }, `${t.val}-${idx}`)
+              )
+            }),
+            // Whiteboard Matching / Highest Power Rows once all trees are complete
+            trees.length >= 2 && trees.every(isTreeComplete) && (() => {
+              const vals = trees.map(t => t.val);
+              const { matchingHtml, highestHtml } = getMatchingAndHighestPower(vals);
+              const gcfVal = vals.reduce((acc, n) => gcd(acc, n));
+              const lcmVal = vals.reduce((acc, n) => lcm(acc, n));
+              return jsxs("div", {
+                className: "w-full max-w-md pt-3 border-t border-border/50 flex flex-col gap-1.5 text-center text-xs sm:text-sm font-mono",
+                children: [
+                  jsx("div", {
+                    className: "text-foreground",
+                    dangerouslySetInnerHTML: {
+                      __html: `<span class="text-muted-foreground">matching = </span>${matchingHtml}${revealed ? ` <span class="text-primary font-bold">= ${gcfVal} (GCF)</span>` : ` <span class="text-muted-foreground">= ?</span>`}`
+                    }
+                  }),
+                  jsx("div", {
+                    className: "text-foreground",
+                    dangerouslySetInnerHTML: {
+                      __html: `<span class="text-muted-foreground">highest power = </span>${highestHtml}${revealed ? ` <span class="text-primary font-bold">= ${lcmVal} (LCM)</span>` : ` <span class="text-muted-foreground">= ?</span>`}`
+                    }
+                  })
+                ]
+              });
+            })()
           ]
         }),
         !revealed
@@ -1358,8 +1468,9 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
     return {
       cat: "LCM (Least Common Multiple)",
       prompt: `Find the LCM of ${nums.join(", ")}`,
-      hint: "List multiples until the first match, OR take the highest power of every prime factor.",
+      hint: "Tap the numbers below to build their factor trees, then take the highest power of every prime.",
       answer: `${lcmVal}`,
+      treeNums: nums,
       steps: [...primeLines, ...multLines, `• <strong>First Common Multiple (LCM):</strong> ${lcmVal}`]
     };
   }
@@ -1375,8 +1486,9 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
     return {
       cat: "GCF (Greatest Common Factor)",
       prompt: `Find the GCF of ${nums.join(", ")}`,
-      hint: "Find the largest number that divides into all of them (or multiply shared prime factors).",
+      hint: "Tap the numbers below to build their factor trees, then multiply the shared primes.",
       answer: `${gcfVal}`,
+      treeNums: nums,
       steps: [...primeLines, ...factorLines, `• <strong>Greatest Shared Factor:</strong> ${gcfVal}`]
     };
   }
@@ -1403,8 +1515,9 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
     return {
       cat: "LCD (Fraction Combination)",
       prompt: `Find LCD &amp; simplify: ${fracHtml(n1, d1)} ${op} ${fracHtml(n2, d2)}`,
-      hint: "Find LCD of the denominators, scale both fractions, combine numerators, and reduce.",
+      hint: "Factor-tree the denominators below to find the LCD, then scale and combine.",
       answer: `LCD = ${lcdVal} &nbsp;|&nbsp; ${finalAnsHtml}`,
+      treeNums: [d1, d2],
       steps: [
         `• <strong>Denominators:</strong> ${d1} (${formatPrimePowers(primeFactorize(d1))}) and ${d2} (${formatPrimePowers(primeFactorize(d2))}) → LCD = ${lcdVal}`,
         `• <strong>Scale:</strong> ${fracHtml(`${n1}·${m1}`, `${d1}·${m1}`)} ${op} ${fracHtml(`${n2}·${m2}`, `${d2}·${m2}`)} = ${fracHtml(newN1, lcdVal)} ${op} ${fracHtml(newN2, lcdVal)}`,
@@ -1424,8 +1537,9 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
     return {
       cat: "Prime Factorization",
       prompt: `Prime factorization of ${n}`,
-      hint: "Break it down with a factor tree until every factor is prime.",
+      hint: "Tap the number below to split it into prime factors.",
       answer: formatPrimePowers(factors),
+      treeNums: [n],
       steps: [
         `• <strong>Factor expansion:</strong> ${n} = ${factors.join(" · ")}`,
         `• <strong>Exponent form:</strong> ${formatPrimePowers(factors)}`
@@ -1433,10 +1547,127 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
     };
   }
 
+  function isPrimeNum(n) {
+    if (n < 2) return false;
+    for (let d = 2; d * d <= n; d++) {
+      if (n % d === 0) return false;
+    }
+    return true;
+  }
+
+  function balancedSplit(n) {
+    for (let d = Math.floor(Math.sqrt(n)); d >= 2; d--) {
+      if (n % d === 0) return [d, n / d];
+    }
+    return [1, n];
+  }
+
+  function makeRootTree(n) {
+    return { id: "0", val: n, prime: isPrimeNum(n), children: null };
+  }
+
+  function splitTreeNode(node, targetId) {
+    if (node.id === targetId && !node.prime && !node.children) {
+      const [a, b] = balancedSplit(node.val);
+      return {
+        ...node,
+        children: [
+          { id: `${node.id}L`, val: a, prime: isPrimeNum(a), children: null },
+          { id: `${node.id}R`, val: b, prime: isPrimeNum(b), children: null }
+        ]
+      };
+    }
+    if (!node.children) return node;
+    return {
+      ...node,
+      children: [splitTreeNode(node.children[0], targetId), splitTreeNode(node.children[1], targetId)]
+    };
+  }
+
+  function isTreeComplete(node) {
+    if (node.prime) return true;
+    if (!node.children) return false;
+    return isTreeComplete(node.children[0]) && isTreeComplete(node.children[1]);
+  }
+
+  function getMatchingAndHighestPower(nums) {
+    const maps = nums.map(n => {
+      const m = {};
+      primeFactorize(n).forEach(p => { m[p] = (m[p] || 0) + 1; });
+      return m;
+    });
+    const allPrimes = [...new Set(maps.flatMap(m => Object.keys(m).map(Number)))].sort((a, b) => a - b);
+    const matchingParts = [];
+    const highestParts = [];
+
+    for (const p of allPrimes) {
+      const exps = maps.map(m => m[p] || 0);
+      const minExp = Math.min(...exps);
+      const maxExp = Math.max(...exps);
+      if (minExp > 0) {
+        matchingParts.push(minExp > 1 ? `${p}<sup>${minExp}</sup>` : `${p}`);
+      }
+      highestParts.push(maxExp > 1 ? `${p}<sup>${maxExp}</sup>` : `${p}`);
+    }
+
+    return {
+      matchingHtml: matchingParts.length > 0 ? matchingParts.join(" · ") : "1",
+      highestHtml: highestParts.join(" · ")
+    };
+  }
+
+  function FactorTreeNode({ node, onSplit }) {
+    const canSplit = !node.prime && !node.children;
+    const isExpanded = Boolean(node.children);
+    const nodeCls = node.prime
+      ? "ft-node ft-node-prime"
+      : isExpanded
+        ? "ft-node ft-node-split"
+        : "ft-node ft-node-active";
+
+    return jsxs("div", {
+      className: "ft-branch",
+      children: [
+        jsx("button", {
+          type: "button",
+          disabled: !canSplit,
+          onClick: () => canSplit && onSplit(node.id),
+          className: nodeCls,
+          title: node.prime ? `${node.val} is prime` : canSplit ? `Tap to split ${node.val}` : String(node.val),
+          children: node.val
+        }),
+        node.children && jsxs("div", {
+          className: "ft-children-wrap",
+          children: [
+            jsxs("svg", {
+              viewBox: "0 0 100 20",
+              preserveAspectRatio: "none",
+              className: "ft-lines",
+              "aria-hidden": "true",
+              children: [
+                jsx("line", { x1: "50", y1: "0", x2: "25", y2: "20", stroke: "currentColor", strokeWidth: "2" }),
+                jsx("line", { x1: "50", y1: "0", x2: "75", y2: "20", stroke: "currentColor", strokeWidth: "2" })
+              ]
+            }),
+            jsxs("div", {
+              className: "ft-children",
+              children: [
+                jsx(FactorTreeNode, { node: node.children[0], onSplit }),
+                jsx(FactorTreeNode, { node: node.children[1], onSplit })
+              ]
+            })
+          ]
+        })
+      ]
+    });
+  }
+
   function LcmGcfDojo({ onGrade }) {
     const [mode, setMode] = useState("ALL");
     const [diff, setDiff] = useState("STANDARD");
     const [question, setQuestion] = useState(() => buildQuestion("ALL", "STANDARD"));
+    const [trees, setTrees] = useState(() => (question.treeNums || []).map(makeRootTree));
+    const [activeTreeIdx, setActiveTreeIdx] = useState(0);
     const [revealed, setRevealed] = useState(false);
 
     function buildQuestion(m, d) {
@@ -1449,8 +1680,15 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
     }
 
     function next(m = mode, d = diff) {
-      setQuestion(buildQuestion(m, d));
+      const q = buildQuestion(m, d);
+      setQuestion(q);
+      setTrees((q.treeNums || []).map(makeRootTree));
+      setActiveTreeIdx(0);
       setRevealed(false);
+    }
+
+    function handleSplit(treeIdx, nodeId) {
+      setTrees(prev => prev.map((t, idx) => (idx === treeIdx ? splitTreeNode(t, nodeId) : t)));
     }
 
     function handleGrade(isCorrect) {
@@ -1516,6 +1754,61 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
               className: "text-xs md:text-sm text-muted-foreground max-w-xl",
               children: question.hint
             })
+          ]
+        }),
+        trees.length > 0 && jsxs("div", {
+          className: "w-full bg-muted/50 border border-border/50 rounded-2xl p-4 flex flex-col items-center gap-4",
+          children: [
+            // Mobile tab switcher when there are 2+ numbers
+            trees.length > 1 && jsx("div", {
+              className: "ft-mobile-tabs flex flex-wrap justify-center gap-2",
+              children: trees.map((t, idx) => {
+                const done = isTreeComplete(t);
+                return jsxs("button", {
+                  type: "button",
+                  onClick: () => setActiveTreeIdx(idx),
+                  className: `px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition ${activeTreeIdx === idx ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"}`,
+                  children: [t.val, done ? " ✓" : ""]
+                }, idx);
+              })
+            }),
+            // Desktop: all trees side-by-side; Mobile: active tabbed tree
+            jsx("div", {
+              className: "ft-trees-row w-full",
+              children: trees.map((t, idx) =>
+                jsx("div", {
+                  className: `ft-tree-slot ${idx === activeTreeIdx ? "ft-tree-active" : ""}`,
+                  children: jsx(FactorTreeNode, {
+                    node: t,
+                    onSplit: nodeId => handleSplit(idx, nodeId)
+                  })
+                }, `${t.val}-${idx}`)
+              )
+            }),
+            // Whiteboard Matching / Highest Power Rows once all trees are complete
+            trees.length >= 2 && trees.every(isTreeComplete) && (() => {
+              const vals = trees.map(t => t.val);
+              const { matchingHtml, highestHtml } = getMatchingAndHighestPower(vals);
+              const gcfVal = vals.reduce((acc, n) => gcd(acc, n));
+              const lcmVal = vals.reduce((acc, n) => lcm(acc, n));
+              return jsxs("div", {
+                className: "w-full max-w-md pt-3 border-t border-border/50 flex flex-col gap-1.5 text-center text-xs sm:text-sm font-mono",
+                children: [
+                  jsx("div", {
+                    className: "text-foreground",
+                    dangerouslySetInnerHTML: {
+                      __html: `<span class="text-muted-foreground">matching = </span>${matchingHtml}${revealed ? ` <span class="text-primary font-bold">= ${gcfVal} (GCF)</span>` : ` <span class="text-muted-foreground">= ?</span>`}`
+                    }
+                  }),
+                  jsx("div", {
+                    className: "text-foreground",
+                    dangerouslySetInnerHTML: {
+                      __html: `<span class="text-muted-foreground">highest power = </span>${highestHtml}${revealed ? ` <span class="text-primary font-bold">= ${lcmVal} (LCM)</span>` : ` <span class="text-muted-foreground">= ?</span>`}`
+                    }
+                  })
+                ]
+              });
+            })()
           ]
         }),
         !revealed

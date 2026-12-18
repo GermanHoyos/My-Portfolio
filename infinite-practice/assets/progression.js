@@ -81,7 +81,7 @@ export const ALL_CAREER_RANKS = (() => {
   return list;
 })();
 
-export function getCareerStats(progress) {
+export function getCareerStats(progress, allModules = []) {
   let masteryBonus = 0;
   let bronzePlusCount = 0;
   for (const mod of Object.values(progress.modules || {})) {
@@ -89,6 +89,8 @@ export function getCareerStats(progress) {
     masteryBonus += MODULE_TIER_BONUS[t] || 0;
     if (t !== "Unranked") bronzePlusCount++;
   }
+  const sweeps = getSectionSweeps(progress, allModules);
+  masteryBonus += sweeps.sweepBonusXp;
   const careerXp = (progress.xp || 0) + masteryBonus;
   let current = ALL_CAREER_RANKS[0];
   for (let i = ALL_CAREER_RANKS.length - 1; i >= 0; i--) {
@@ -104,6 +106,7 @@ export function getCareerStats(progress) {
     careerXp,
     masteryBonus,
     bronzePlusCount,
+    sweeps,
     current,
     next,
     pct
@@ -126,6 +129,7 @@ export function defaultState() {
     bestStreak: 0,
     soundEnabled: true,
     days: {},
+    dailyModules: {},
     modules: {}
   };
 }
@@ -139,6 +143,7 @@ export function loadProgress() {
       ...defaultState(),
       ...parsed,
       days: parsed.days && typeof parsed.days === "object" ? parsed.days : {},
+      dailyModules: parsed.dailyModules && typeof parsed.dailyModules === "object" ? parsed.dailyModules : {},
       modules: parsed.modules && typeof parsed.modules === "object" ? parsed.modules : {}
     };
   } catch {
@@ -178,6 +183,45 @@ export function getComboMultiplier(streak) {
   if (streak >= 6) return 2;
   if (streak >= 3) return 1.5;
   return 1;
+}
+
+export function getVarietyMultiplier(uniqueModulesToday) {
+  if (uniqueModulesToday >= 5) return 1.75;
+  if (uniqueModulesToday === 4) return 1.5;
+  if (uniqueModulesToday === 3) return 1.3;
+  if (uniqueModulesToday === 2) return 1.15;
+  return 1;
+}
+
+export function getFocusEfficiency(modTodayCountBefore) {
+  if (modTodayCountBefore >= 50) return 0.35;
+  if (modTodayCountBefore >= 25) return 0.6;
+  return 1;
+}
+
+const SECTION_SWEEP_BONUS = {
+  beginner: 5000,
+  numberSense: 5000,
+  advanced: 7500
+};
+
+export function getSectionSweeps(progress, allModules = []) {
+  const byCat = { beginner: [], numberSense: [], advanced: [] };
+  for (const m of allModules) {
+    if (byCat[m.category]) byCat[m.category].push(m.id);
+  }
+  const swept = [];
+  let sweepBonusXp = 0;
+  for (const [cat, ids] of Object.entries(byCat)) {
+    if (ids.length === 0) continue;
+    const allBronze = ids.every(id => (progress.modules?.[id]?.solved || 0) >= 25);
+    if (allBronze) {
+      swept.push(cat);
+      sweepBonusXp += SECTION_SWEEP_BONUS[cat] || 5000;
+    }
+  }
+  const auraMult = 1 + swept.length * 0.1;
+  return { swept, sweepBonusXp, auraMult };
 }
 
 export function getTierInfo(solved = 0) {
@@ -430,11 +474,19 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
       }
 
       let rafId = 0;
+      let lastDraw = 0;
+      let isVisible = true;
+      const io = typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(entries => { isVisible = entries[0]?.isIntersecting ?? true; }, { threshold: 0.01 })
+        : null;
+      if (io) io.observe(canvas);
       const start = performance.now();
 
       function draw(now) {
         const t = reduced ? 0 : (now - start) * 0.001;
-        ctx.clearRect(0, 0, w, h);
+        if (isVisible && !document.hidden && (reduced || now - lastDraw >= 41)) {
+          lastDraw = now;
+          ctx.clearRect(0, 0, w, h);
 
         for (let gy = 0; gy < rows; gy++) {
           for (let gx = 0; gx < cols; gx++) {
@@ -507,6 +559,7 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
           }
         }
         ctx.shadowBlur = 0;
+        }
         if (!reduced && (isPatternMode || litCount > 0)) {
           rafId = requestAnimationFrame(draw);
         }
@@ -515,6 +568,7 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
       rafId = requestAnimationFrame(draw);
       return () => {
         if (rafId) cancelAnimationFrame(rafId);
+        if (io) io.disconnect();
       };
     }, [solved, tier.current.color, tier.current.name]);
 
@@ -572,6 +626,9 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
     const lvl = getLevelInfo(progress.xp);
     const today = todayKey();
     const todayCount = progress.days[today] || 0;
+    const uniqueToday = Object.keys(progress.dailyModules?.[today] || {}).length;
+    const varietyMult = getVarietyMultiplier(uniqueToday);
+    const sweeps = getSectionSweeps(progress, allModules);
     const dailyStreak = getDailyStreak(progress.days);
     const totalDays = Object.values(progress.days).filter(v => v > 0).length;
     const closest = getClosestMilestone(allModules, progress);
@@ -721,6 +778,13 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
                         jsx("span", { className: "text-amber-500 font-bold", children: `${dailyStreak}d streak` }),
                         jsx("span", { className: "text-muted-foreground", children: `${totalDays} total days` })
                       ]
+                    }),
+                    jsxs("div", {
+                      className: "px-3 py-1.5 rounded-xl bg-muted/50 border border-border/50 text-xs font-mono flex items-center gap-2",
+                      children: [
+                        jsx("span", { className: "text-emerald-400 font-bold", children: `Variety: ${uniqueToday} (${varietyMult}x)` }),
+                        sweeps.swept.length > 0 && jsx("span", { className: "text-primary font-bold", children: `• +${Math.round((sweeps.auraMult - 1) * 100)}% Aura` })
+                      ]
                     })
                   ]
                 }),
@@ -737,10 +801,16 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
     });
   }
 
-  function PracticeProgressHUD({ progress, setProgress, moduleId, sessionStreak, lastReward, toast }) {
+  function PracticeProgressHUD({ progress, setProgress, moduleId, allModules = [], sessionStreak, lastReward, toast }) {
     const lvl = getLevelInfo(progress.xp);
     const mult = getComboMultiplier(sessionStreak);
-    const todayCount = progress.days[todayKey()] || 0;
+    const tk = todayKey();
+    const todayCount = progress.days[tk] || 0;
+    const todayMods = progress.dailyModules?.[tk] || {};
+    const uniqueToday = Object.keys(todayMods).length;
+    const varietyMult = getVarietyMultiplier(uniqueToday);
+    const modTodayCount = todayMods[moduleId] || 0;
+    const focusEff = getFocusEfficiency(modTodayCount);
     const modSolved = progress.modules[moduleId]?.solved || 0;
     const modTier = getTierInfo(modSolved);
     const comboColor = mult >= 3 ? "#34d399" : mult >= 2 ? "#c084fc" : mult >= 1.5 ? "#38bdf8" : "#818cf8";
@@ -795,6 +865,14 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
             jsxs("div", {
               className: "flex items-center justify-between sm:justify-end gap-2 sm:gap-3 text-xs font-mono pt-1 sm:pt-0 border-t sm:border-t-0 border-border/50",
               children: [
+                jsx("span", {
+                  className: "px-2.5 py-1 rounded-lg bg-muted/50 border border-border/50 text-emerald-400 font-semibold whitespace-nowrap",
+                  children: `Variety: ${uniqueToday} (${varietyMult}x)`
+                }),
+                focusEff < 1 && jsx("span", {
+                  className: "px-2.5 py-1 rounded-lg bg-muted/50 border border-border/50 text-amber-500 whitespace-nowrap",
+                  children: `${Math.round(focusEff * 100)}% focus • Rotate`
+                }),
                 jsx("span", {
                   className: "px-2.5 py-1 rounded-lg bg-muted/50 border border-border/50 text-muted-foreground whitespace-nowrap",
                   children: modTier.next ? `${modSolved}/${modTier.next.min} ${modTier.next.name}` : `${modSolved} Master`
@@ -911,11 +989,185 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
     });
   }
 
-  function CareerRankBar({ progress }) {
+  const HOLO_VERT = `
+    attribute vec2 a_pos;
+    uniform vec2 u_tilt;
+    uniform float u_aspect;
+    varying vec2 v_p1;
+    varying float v_phaseBase;
+    varying float v_diag;
+    void main() {
+      vec2 p = a_pos * 0.5 * vec2(u_aspect, 1.0);
+      v_p1 = p + u_tilt * 0.11;
+      vec2 p2 = p - u_tilt * 0.07;
+      v_phaseBase = p2.x * 3.5 + p2.y * 2.5 + u_tilt.x * 3.2 - u_tilt.y * 2.8;
+      // 0.70710678 = 1 / sqrt(2) precomputed
+      v_diag = (p2.x - p2.y) * 0.70710678 + u_tilt.x * 0.25 - u_tilt.y * 0.2;
+      gl_Position = vec4(a_pos, 0.0, 1.0);
+    }
+  `;
+
+  const HOLO_FRAG = `
+    precision lowp float;
+    varying vec2 v_p1;
+    varying float v_phaseBase;
+    varying float v_diag;
+    uniform float u_time;
+
+    void main() {
+      float r2 = dot(v_p1, v_p1);
+      float r = sqrt(r2);
+      vec2 dir = v_p1 / max(r, 0.0001);
+
+      // Exact cos(16 * theta) via 4 double-angle squarings (zero atan/floor)
+      float c2 = dir.x * dir.x - dir.y * dir.y;
+      float s2 = 2.0 * dir.x * dir.y;
+      float c4 = c2 * c2 - s2 * s2;
+      float s4 = 2.0 * c2 * s2;
+      float c8 = c4 * c4 - s4 * s4;
+      float s8 = 2.0 * c4 * s4;
+      float c16 = c8 * c8 - s8 * s8;
+
+      float ringWave = 0.5 + 0.5 * cos(r * 56.0);
+      float segWave = 0.5 + 0.5 * c16;
+      float dots = smoothstep(0.35, 0.72, ringWave) * smoothstep(0.28, 0.7, segWave);
+
+      float phase = r * 11.0 + v_phaseBase - u_time * 0.9;
+      vec3 rainbow = 0.5 + 0.5 * cos(phase + vec3(0.0, 2.094, 4.188));
+
+      // Polynomial specular bell instead of exp()
+      float s = clamp(1.0 - v_diag * v_diag * 12.0, 0.0, 1.0);
+      float sheen = s * s * 0.55;
+
+      float edgeFade = clamp((0.85 - r) * 1.49, 0.0, 1.0);
+      float centerCalm = mix(0.45, 1.0, clamp((r - 0.08) * 2.94, 0.0, 1.0));
+      vec3 col = rainbow * (dots * 0.82 + 0.14) * edgeFade * centerCalm + rainbow * sheen * 0.75;
+      float alpha = clamp((dots * 0.6 + sheen * 0.7 + 0.08) * edgeFade * centerCalm, 0.0, 0.75);
+
+      gl_FragColor = vec4(col, alpha);
+    }
+  `;
+
+  function HoloCurrentShader({ tiltRef }) {
+    const canvasRef = useRef(null);
+
+    useEffect(() => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
+      if (!gl) return;
+
+      function compile(type, src) {
+        const s = gl.createShader(type);
+        if (!s) return null;
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          gl.deleteShader(s);
+          return null;
+        }
+        return s;
+      }
+
+      const vs = compile(gl.VERTEX_SHADER, HOLO_VERT);
+      const fs = compile(gl.FRAGMENT_SHADER, HOLO_FRAG);
+      if (!vs || !fs) return;
+      const prog = gl.createProgram();
+      if (!prog) return;
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        gl.deleteProgram(prog);
+        return;
+      }
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+      gl.useProgram(prog);
+      const aPos = gl.getAttribLocation(prog, "a_pos");
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+      const uTime = gl.getUniformLocation(prog, "u_time");
+      const uTilt = gl.getUniformLocation(prog, "u_tilt");
+      const uAspect = gl.getUniformLocation(prog, "u_aspect");
+
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      let rafId = 0;
+      let lastDraw = 0;
+      let aspect = 0.83;
+      let isVisible = true;
+      const start = performance.now();
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        aspect = rect.width / rect.height;
+        // Cap DPR at 1.0 to spare mobile GPUs
+        const w = Math.max(1, Math.floor(rect.width));
+        const h = Math.max(1, Math.floor(rect.height));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+      }
+
+      const ro = new ResizeObserver(resize);
+      ro.observe(canvas);
+      const io = typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(entries => { isVisible = entries[0]?.isIntersecting ?? true; }, { threshold: 0.01 })
+        : null;
+      if (io) io.observe(canvas);
+      resize();
+
+      function draw(now) {
+        if (isVisible && !document.hidden && (reduced || now - lastDraw >= 33)) {
+          lastDraw = now;
+          const t = reduced ? 0 : (now - start) * 0.001;
+          const tilt = tiltRef?.current || { x: 0, y: 0 };
+          gl.uniform1f(uTime, t);
+          gl.uniform2f(uTilt, tilt.x, tilt.y);
+          gl.uniform1f(uAspect, aspect);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+        if (!reduced) {
+          rafId = requestAnimationFrame(draw);
+        }
+      }
+
+      rafId = requestAnimationFrame(draw);
+      return () => {
+        if (rafId) cancelAnimationFrame(rafId);
+        ro.disconnect();
+        if (io) io.disconnect();
+        gl.deleteBuffer(buf);
+        gl.deleteProgram(prog);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+      };
+    }, [tiltRef]);
+
+    return jsx("canvas", {
+      ref: canvasRef,
+      className: "career-holo-canvas",
+      "aria-hidden": "true"
+    });
+  }
+
+  function CareerRankBar({ progress, allModules = [] }) {
     const stripRef = useRef(null);
+    const hoverRef = useRef({ idx: -1, nx: 0, ny: 0 });
+    const holoTiltRef = useRef({ x: 0, y: 0 });
+    const currentIdxRef = useRef(0);
     const [showModal, setShowModal] = useState(false);
-    const career = getCareerStats(progress);
+    const career = getCareerStats(progress, allModules);
     const currentIdx = career.current.index;
+    currentIdxRef.current = currentIdx;
 
     useEffect(() => {
       if (!showModal) return;
@@ -925,6 +1177,95 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
     }, [showModal]);
+
+    // 2-sine-wave low-frequency idle float + Balatro-style 3D fishbowl parallax on hover
+    useEffect(() => {
+      const strip = stripRef.current;
+      if (!strip) return;
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+      const cards = Array.from(strip.querySelectorAll(".career-rank-card"));
+      const state = cards.map((el, i) => {
+        // Deterministic per-card low-frequency phases & frequencies
+        const seed1 = (i * 1.6180339) % (Math.PI * 2);
+        const seed2 = (i * 2.7182818) % (Math.PI * 2);
+        return {
+          el,
+          idx: Number(el.getAttribute("data-rank-idx")),
+          p1: seed1,
+          p2: seed2,
+          f1: 0.72 + (i % 5) * 0.09,
+          f2: 0.43 + (i % 7) * 0.07,
+          rx: 0,
+          ry: 0,
+          rz: 0,
+          ty: 0,
+          sc: 1
+        };
+      });
+
+      let rafId = 0;
+      let lastTick = 0;
+      const start = performance.now();
+
+      function tick(now) {
+        const hov = hoverRef.current;
+        const interval = hov.idx >= 0 ? 16 : 33;
+        if (!document.hidden && now - lastTick >= interval) {
+          lastTick = now;
+          const t = (now - start) * 0.001;
+          const viewLeft = strip.scrollLeft - 140;
+          const viewRight = strip.scrollLeft + strip.clientWidth + 140;
+
+          for (const c of state) {
+            const left = c.el.offsetLeft;
+            if (left < viewLeft || left > viewRight) continue;
+
+            // Two low-frequency sine waves combined for organic Balatro card sway
+            const wY = Math.sin(t * c.f1 + c.p1) * 2.2 + Math.sin(t * c.f2 + c.p2) * 1.4;
+            const wRz = Math.sin(t * (c.f1 * 0.8) + c.p2) * 1.35 + Math.cos(t * (c.f2 * 0.9) + c.p1) * 0.85;
+            const wRx = Math.cos(t * c.f2 + c.p1) * 2.4;
+            const wRy = Math.sin(t * c.f1 + c.p2) * 2.6;
+
+            const isHovered = hov.idx === c.idx;
+            const targetRx = isHovered ? -hov.ny * 16 : wRx;
+            const targetRy = isHovered ? hov.nx * 18 : wRy;
+            const targetRz = isHovered ? hov.nx * 2.2 : wRz;
+            const targetTy = isHovered ? -6 + wY * 0.35 : wY;
+            const targetSc = isHovered ? 1.07 : 1;
+
+            const ease = isHovered ? 0.2 : 0.14;
+            c.rx += (targetRx - c.rx) * ease;
+            c.ry += (targetRy - c.ry) * ease;
+            c.rz += (targetRz - c.rz) * ease;
+            c.ty += (targetTy - c.ty) * ease;
+            c.sc += (targetSc - c.sc) * ease;
+
+            c.el.style.transform = `perspective(560px) translate3d(0, ${c.ty.toFixed(2)}px, 0) rotateX(${c.rx.toFixed(2)}deg) rotateY(${c.ry.toFixed(2)}deg) rotateZ(${c.rz.toFixed(2)}deg) scale(${c.sc.toFixed(3)})`;
+            if (c.idx === currentIdxRef.current) {
+              holoTiltRef.current = { x: c.ry / 18, y: c.rx / 16 };
+            }
+            if (isHovered) {
+              c.el.style.setProperty("--sheen-x", `${((hov.nx + 1) * 50).toFixed(1)}%`);
+              c.el.style.setProperty("--sheen-y", `${((hov.ny + 1) * 50).toFixed(1)}%`);
+              if (!c.wasHovered) {
+                c.el.style.setProperty("--sheen-op", "1");
+                c.wasHovered = true;
+              }
+            } else if (c.wasHovered) {
+              c.el.style.setProperty("--sheen-op", "0");
+              c.wasHovered = false;
+            }
+          }
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      rafId = requestAnimationFrame(tick);
+      return () => {
+        if (rafId) cancelAnimationFrame(rafId);
+      };
+    }, []);
 
     useEffect(() => {
       const el = stripRef.current;
@@ -1026,6 +1367,17 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
                 const isUnlocked = rank.index < currentIdx;
                 return jsxs("div", {
                   "data-rank-idx": rank.index,
+                  onPointerMove: e => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
+                    const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
+                    hoverRef.current = { idx: rank.index, nx, ny };
+                  },
+                  onPointerLeave: () => {
+                    if (hoverRef.current.idx === rank.index) {
+                      hoverRef.current = { idx: -1, nx: 0, ny: 0 };
+                    }
+                  },
                   className: `career-rank-card ${isCurrent ? "career-rank-current" : isUnlocked ? "career-rank-unlocked" : "career-rank-locked"} ${rank.tier.id === "crimson" ? "career-rank-crimson-glow" : ""}`,
                   style: {
                     "--rank-bg": rank.tier.bg,
@@ -1033,6 +1385,7 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
                     "--rank-color": rank.tier.primary
                   },
                   children: [
+                    isCurrent && jsx(HoloCurrentShader, { tiltRef: holoTiltRef }),
                     jsx("div", {
                       className: "font-mono uppercase tracking-widest",
                       style: { fontSize: "10px", color: rank.tier.secondary },
@@ -1130,6 +1483,7 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
                               "--rank-color": tier.primary
                             },
                             children: [
+                              isCurrent && jsx(HoloCurrentShader, { tiltRef: holoTiltRef }),
                               jsx(CareerEmblem, { rank }),
                               jsx("div", {
                                 className: "text-xs font-mono font-bold text-foreground text-center leading-tight",
@@ -1167,11 +1521,19 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
   };
 }
 
-export function recordAttempt(prevProgress, moduleId, moduleLabel, isCorrect, prevSessionStreak) {
+export function recordAttempt(prevProgress, moduleId, moduleLabel, isCorrect, prevSessionStreak, allModules = []) {
   const nextStreak = isCorrect ? prevSessionStreak + 1 : 0;
   const mult = isCorrect ? getComboMultiplier(nextStreak) : 1;
-  const gainedXp = isCorrect ? Math.round(10 * mult) : 0;
   const tk = todayKey();
+  const prevDailyMods = prevProgress.dailyModules?.[tk] || {};
+  const modTodayBefore = prevDailyMods[moduleId] || 0;
+  const nextModToday = modTodayBefore + (isCorrect ? 1 : 0);
+  const nextDailyMods = isCorrect ? { ...prevDailyMods, [moduleId]: nextModToday } : prevDailyMods;
+  const varietyMult = isCorrect ? getVarietyMultiplier(Object.keys(nextDailyMods).length) : 1;
+  const focusEff = isCorrect ? getFocusEfficiency(modTodayBefore) : 1;
+  const sweepsBefore = getSectionSweeps(prevProgress, allModules);
+  const gainedXp = isCorrect ? Math.max(1, Math.round(10 * mult * varietyMult * sweepsBefore.auraMult * focusEff)) : 0;
+
   const prevMod = prevProgress.modules[moduleId] || { solved: 0, attempted: 0, bestStreak: 0 };
   const prevLvl = getLevelInfo(prevProgress.xp).level;
   const prevTier = getTierInfo(prevMod.solved).current.name;
@@ -1193,6 +1555,10 @@ export function recordAttempt(prevProgress, moduleId, moduleLabel, isCorrect, pr
       ...prevProgress.days,
       [tk]: nextToday
     },
+    dailyModules: {
+      ...(prevProgress.dailyModules || {}),
+      [tk]: nextDailyMods
+    },
     modules: {
       ...prevProgress.modules,
       [moduleId]: {
@@ -1203,12 +1569,15 @@ export function recordAttempt(prevProgress, moduleId, moduleLabel, isCorrect, pr
     }
   };
 
-  const prevCareer = getCareerStats(prevProgress).current;
+  const prevCareer = getCareerStats(prevProgress, allModules).current;
   saveProgress(nextProgress);
-  const nextCareer = getCareerStats(nextProgress).current;
+  const nextCareer = getCareerStats(nextProgress, allModules).current;
+  const sweepsAfter = getSectionSweeps(nextProgress, allModules);
 
   let milestoneText = null;
-  if (nextCareer.index > prevCareer.index) {
+  if (sweepsAfter.swept.length > sweepsBefore.swept.length) {
+    milestoneText = `SECTION SWEEP! +10% Permanent XP Aura!`;
+  } else if (nextCareer.index > prevCareer.index) {
     milestoneText = `RANK UP! ${nextCareer.tier.name} ${nextCareer.rankName} ${nextCareer.subLabel}`;
   } else if (nextLvl > prevLvl) {
     milestoneText = `LEVEL UP! Reached Level ${nextLvl}`;
@@ -1225,6 +1594,8 @@ export function recordAttempt(prevProgress, moduleId, moduleLabel, isCorrect, pr
     nextStreak,
     gainedXp,
     mult,
+    varietyMult,
+    focusEff,
     milestoneText
   };
 }

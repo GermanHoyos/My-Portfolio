@@ -5,12 +5,12 @@ const STORAGE_KEY = "infinite_practice_progress_v1";
 export const DAILY_GOAL = 20;
 
 export const TIERS = [
-  { name: "Unranked", min: 0, color: "#64748b", glow: "rgba(100,116,139,0.25)" },
-  { name: "Bronze", min: 25, color: "#f59e0b", glow: "rgba(245,158,11,0.45)" },
-  { name: "Silver", min: 100, color: "#38bdf8", glow: "rgba(56,189,248,0.45)" },
-  { name: "Gold", min: 250, color: "#facc15", glow: "rgba(250,204,21,0.55)" },
-  { name: "Platinum", min: 500, color: "#c084fc", glow: "rgba(192,132,252,0.55)" },
-  { name: "Master", min: 1000, color: "#34d399", glow: "rgba(52,211,153,0.6)" }
+  { name: "Emerald", min: 0, color: "#00e676", glow: "rgba(0, 230, 118, 0.5)" },
+  { name: "Azure", min: 25, color: "#2979ff", glow: "rgba(41, 121, 255, 0.55)" },
+  { name: "Violet", min: 100, color: "#aa44ff", glow: "rgba(170, 68, 255, 0.55)" },
+  { name: "Amber", min: 250, color: "#ffab00", glow: "rgba(255, 171, 0, 0.6)" },
+  { name: "Magenta", min: 500, color: "#ff1a8c", glow: "rgba(255, 26, 140, 0.6)" },
+  { name: "Crimson", min: 1000, color: "#ff0018", glow: "rgba(255, 0, 24, 0.7)" }
 ];
 
 // =========================================================
@@ -33,12 +33,12 @@ const CAREER_RANK_NAMES = [
 ];
 
 const MODULE_TIER_BONUS = {
-  Unranked: 0,
-  Bronze: 250,
-  Silver: 1000,
-  Gold: 2500,
-  Platinum: 5000,
-  Master: 10000
+  Emerald: 0,
+  Azure: 250,
+  Violet: 1000,
+  Amber: 2500,
+  Magenta: 5000,
+  Crimson: 10000
 };
 
 const TIER_RANK_GROUPS = [
@@ -87,7 +87,7 @@ export function getCareerStats(progress, allModules = []) {
   for (const mod of Object.values(progress.modules || {})) {
     const t = getTierInfo(mod.solved || 0).current.name;
     masteryBonus += MODULE_TIER_BONUS[t] || 0;
-    if (t !== "Unranked") bronzePlusCount++;
+    if (t !== "Emerald") bronzePlusCount++;
   }
   const sweeps = getSectionSweeps(progress, allModules);
   masteryBonus += sweeps.sweepBonusXp;
@@ -458,7 +458,7 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
       const epoch = Math.floor(Math.max(0, solved - 25) / 50);
       const subProgress = Math.max(0, solved - 25) / 250;
       const patternType = epoch % 4; // 0: radial wave, 1: plasma, 2: spiral sweep, 3: harmonic interference
-      const baseColor = tier.current.name === "Unranked" ? "#818cf8" : tier.current.color;
+      const baseColor = tier.current.color;
       const [baseR, baseG, baseB] = hexToRgb(baseColor);
 
       // Subtle hue shift at Master+ (1000+) so patterns keep evolving forever
@@ -585,7 +585,7 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
   function ModuleProgressFooter({ moduleId, progress }) {
     const solved = progress.modules[moduleId]?.solved || 0;
     const tier = getTierInfo(solved);
-    const barColor = tier.current.name === "Unranked" && solved > 0 ? "#818cf8" : tier.current.color;
+    const displayRank = tier.current.name === "Emerald" ? "Initiate" : tier.current.name;
     return jsxs("div", {
       className: "mt-4 pt-3 border-t border-border/50 flex items-center justify-between gap-3 w-full",
       children: [
@@ -598,12 +598,12 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
               children: [
                 jsx("span", {
                   className: "text-xs font-mono font-bold",
-                  style: { color: solved > 0 && tier.current.name === "Unranked" ? "#a5b4fc" : tier.current.color },
-                  children: tier.current.name
+                  style: { color: tier.current.color },
+                  children: displayRank
                 }),
                 jsx("span", {
                   className: "text-xs font-mono text-muted-foreground",
-                  children: tier.next ? `${solved} / ${tier.next.min} reps` : `${solved} reps (Master)`
+                  children: tier.next ? `${solved} / ${tier.next.min} reps` : `${solved} reps (Crimson)`
                 })
               ]
             })
@@ -614,7 +614,7 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
           style: { width: "4.5rem" },
           children: jsx("div", {
             className: "h-full rounded-full transition-all",
-            style: { width: `${tier.pct}%`, backgroundColor: barColor }
+            style: { width: `${tier.pct}%`, backgroundColor: tier.current.color }
           })
         })
       ]
@@ -875,7 +875,7 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
                 }),
                 jsx("span", {
                   className: "px-2.5 py-1 rounded-lg bg-muted/50 border border-border/50 text-muted-foreground whitespace-nowrap",
-                  children: modTier.next ? `${modSolved}/${modTier.next.min} ${modTier.next.name}` : `${modSolved} Master`
+                  children: modTier.next ? `${modSolved}/${modTier.next.min} ${modTier.next.name}` : `${modSolved} Crimson`
                 }),
                 jsx("span", {
                   className: "text-muted-foreground whitespace-nowrap",

@@ -1272,10 +1272,288 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
     });
   }
 
+  // =========================================================
+  // 9. LCM || GCF DOJO (GCF, LCM, LCD, PRIME)
+  // =========================================================
+  function gcd(a, b) {
+    a = Math.abs(a);
+    b = Math.abs(b);
+    while (b) {
+      const t = b;
+      b = a % b;
+      a = t;
+    }
+    return a || 1;
+  }
+
+  function lcm(a, b) {
+    return (a * b) / gcd(a, b);
+  }
+
+  function primeFactorize(n) {
+    const factors = [];
+    let d = 2;
+    let num = n;
+    while (d * d <= num) {
+      while (num % d === 0) {
+        factors.push(d);
+        num /= d;
+      }
+      d++;
+    }
+    if (num > 1) factors.push(num);
+    return factors;
+  }
+
+  function formatPrimePowers(factors) {
+    const counts = {};
+    factors.forEach(p => { counts[p] = (counts[p] || 0) + 1; });
+    return Object.keys(counts)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .map(p => (counts[p] > 1 ? `${p}<sup>${counts[p]}</sup>` : `${p}`))
+      .join(" · ");
+  }
+
+  function getAllDivisors(n) {
+    const divs = [];
+    for (let i = 1; i * i <= n; i++) {
+      if (n % i === 0) {
+        divs.push(i);
+        if (i !== n / i) divs.push(n / i);
+      }
+    }
+    return divs.sort((a, b) => a - b);
+  }
+
+  function pickPairOrTriple(diff, allowTriple = true) {
+    const bases = diff === "WARMUP"
+      ? [4, 6, 8, 9, 10, 12, 14, 15, 16, 18, 20, 24]
+      : diff === "STANDARD"
+        ? [12, 16, 18, 20, 24, 28, 30, 32, 36, 40, 42, 45, 48, 54, 60]
+        : [24, 36, 42, 48, 54, 60, 72, 84, 90, 96, 108, 120, 144, 180];
+    const count = allowTriple && diff !== "WARMUP" && Math.random() < 0.35 ? 3 : 2;
+    const picked = [];
+    while (picked.length < count) {
+      const candidate = pickRandom(bases);
+      if (!picked.includes(candidate)) picked.push(candidate);
+    }
+    return picked.sort((a, b) => a - b);
+  }
+
+  function genLcmQuestion(diff) {
+    const nums = pickPairOrTriple(diff, true);
+    const lcmVal = nums.reduce((acc, n) => lcm(acc, n));
+    const primeLines = nums.map(n => `• <strong>${n}</strong> = ${formatPrimePowers(primeFactorize(n))}`);
+    const multLines = nums.map(n => {
+      const steps = Math.min(6, Math.floor(lcmVal / n));
+      const list = [];
+      for (let k = 1; k <= steps; k++) {
+        const v = n * k;
+        list.push(v === lcmVal ? `<strong>[${v}]</strong>` : v);
+      }
+      if (Math.floor(lcmVal / n) > 6) list.push(`..., <strong>[${lcmVal}]</strong>`);
+      return `• <strong>Multiples of ${n}:</strong> ${list.join(", ")}`;
+    });
+    return {
+      cat: "LCM (Least Common Multiple)",
+      prompt: `Find the LCM of ${nums.join(", ")}`,
+      hint: "List multiples until the first match, OR take the highest power of every prime factor.",
+      answer: `${lcmVal}`,
+      steps: [...primeLines, ...multLines, `• <strong>First Common Multiple (LCM):</strong> ${lcmVal}`]
+    };
+  }
+
+  function genGcfQuestion(diff) {
+    const nums = pickPairOrTriple(diff, true);
+    const gcfVal = nums.reduce((acc, n) => gcd(acc, n));
+    const primeLines = nums.map(n => `• <strong>${n}</strong> = ${formatPrimePowers(primeFactorize(n))}`);
+    const factorLines = nums.map(n => {
+      const divs = getAllDivisors(n).map(d => (d === gcfVal ? `<strong>[${d}]</strong>` : d)).join(", ");
+      return `• <strong>Factors of ${n}:</strong> ${divs}`;
+    });
+    return {
+      cat: "GCF (Greatest Common Factor)",
+      prompt: `Find the GCF of ${nums.join(", ")}`,
+      hint: "Find the largest number that divides into all of them (or multiply shared prime factors).",
+      answer: `${gcfVal}`,
+      steps: [...primeLines, ...factorLines, `• <strong>Greatest Shared Factor:</strong> ${gcfVal}`]
+    };
+  }
+
+  function genLcdQuestion(diff) {
+    const dens = pickPairOrTriple(diff, false);
+    const d1 = dens[0], d2 = dens[1];
+    let n1 = randInt(1, d1 - 1);
+    let n2 = randInt(1, d2 - 1);
+    n1 = Math.max(1, Math.floor(n1 / gcd(n1, d1)));
+    n2 = Math.max(1, Math.floor(n2 / gcd(n2, d2)));
+    const lcdVal = lcm(d1, d2);
+    const m1 = lcdVal / d1;
+    const m2 = lcdVal / d2;
+    const isSub = Math.random() < 0.35;
+    const newN1 = n1 * m1;
+    const newN2 = n2 * m2;
+    const rawNum = isSub ? newN1 - newN2 : newN1 + newN2;
+    const g = gcd(Math.abs(rawNum), lcdVal);
+    const finalNum = rawNum / g;
+    const finalDen = lcdVal / g;
+    const op = isSub ? "−" : "+";
+    const finalAnsHtml = finalDen === 1 ? `${finalNum}` : fracHtml(finalNum, finalDen);
+    return {
+      cat: "LCD (Fraction Combination)",
+      prompt: `Find LCD &amp; simplify: ${fracHtml(n1, d1)} ${op} ${fracHtml(n2, d2)}`,
+      hint: "Find LCD of the denominators, scale both fractions, combine numerators, and reduce.",
+      answer: `LCD = ${lcdVal} &nbsp;|&nbsp; ${finalAnsHtml}`,
+      steps: [
+        `• <strong>Denominators:</strong> ${d1} (${formatPrimePowers(primeFactorize(d1))}) and ${d2} (${formatPrimePowers(primeFactorize(d2))}) → LCD = ${lcdVal}`,
+        `• <strong>Scale:</strong> ${fracHtml(`${n1}·${m1}`, `${d1}·${m1}`)} ${op} ${fracHtml(`${n2}·${m2}`, `${d2}·${m2}`)} = ${fracHtml(newN1, lcdVal)} ${op} ${fracHtml(newN2, lcdVal)}`,
+        `• <strong>Combine:</strong> ${fracHtml(rawNum, lcdVal)}${g > 1 ? ` → reduce (÷${g}) → ${finalAnsHtml}` : ""}`
+      ]
+    };
+  }
+
+  function genPrimeFactorQuestion(diff) {
+    const pools = {
+      WARMUP: [18, 24, 28, 32, 36, 40, 42, 45, 48, 50],
+      STANDARD: [54, 60, 72, 84, 90, 96, 108, 120, 144, 150],
+      BOSS: [168, 180, 196, 210, 216, 240, 252, 270, 300, 360]
+    };
+    const n = pickRandom(pools[diff]);
+    const factors = primeFactorize(n);
+    return {
+      cat: "Prime Factorization",
+      prompt: `Prime factorization of ${n}`,
+      hint: "Break it down with a factor tree until every factor is prime.",
+      answer: formatPrimePowers(factors),
+      steps: [
+        `• <strong>Factor expansion:</strong> ${n} = ${factors.join(" · ")}`,
+        `• <strong>Exponent form:</strong> ${formatPrimePowers(factors)}`
+      ]
+    };
+  }
+
+  function LcmGcfDojo({ onGrade }) {
+    const [mode, setMode] = useState("ALL");
+    const [diff, setDiff] = useState("STANDARD");
+    const [question, setQuestion] = useState(() => buildQuestion("ALL", "STANDARD"));
+    const [revealed, setRevealed] = useState(false);
+
+    function buildQuestion(m, d) {
+      let cat = m;
+      if (cat === "ALL") cat = pickRandom(["LCM", "GCF", "LCD", "PRIME"]);
+      if (cat === "LCM") return genLcmQuestion(d);
+      if (cat === "GCF") return genGcfQuestion(d);
+      if (cat === "LCD") return genLcdQuestion(d);
+      return genPrimeFactorQuestion(d);
+    }
+
+    function next(m = mode, d = diff) {
+      setQuestion(buildQuestion(m, d));
+      setRevealed(false);
+    }
+
+    function handleGrade(isCorrect) {
+      onGrade(isCorrect);
+      next();
+    }
+
+    return jsxs("div", {
+      className: "flex flex-col items-center gap-6 w-full",
+      children: [
+        jsxs("div", {
+          className: "w-full bg-muted/50 border border-border/50 rounded-2xl p-4 flex flex-col gap-3 text-xs",
+          children: [
+            jsxs("div", {
+              className: "flex flex-wrap justify-center gap-2",
+              children: [
+                { id: "ALL", label: "All Random" },
+                { id: "LCM", label: "LCM" },
+                { id: "GCF", label: "GCF" },
+                { id: "LCD", label: "LCD (Fractions)" },
+                { id: "PRIME", label: "Prime Factorization" }
+              ].map(m =>
+                jsx("button", {
+                  type: "button",
+                  onClick: () => { setMode(m.id); next(m.id, diff); },
+                  className: `px-3 py-1.5 rounded-lg border font-semibold transition ${mode === m.id ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground hover:text-foreground"}`,
+                  children: m.label
+                }, m.id)
+              )
+            }),
+            jsxs("div", {
+              className: "flex flex-wrap justify-center items-center gap-2",
+              children: [
+                jsx("span", { className: "text-muted-foreground font-semibold", children: "DIFFICULTY:" }),
+                [
+                  { id: "WARMUP", label: "Warmup" },
+                  { id: "STANDARD", label: "Standard" },
+                  { id: "BOSS", label: "Boss" }
+                ].map(d =>
+                  jsx("button", {
+                    type: "button",
+                    onClick: () => { setDiff(d.id); next(mode, d.id); },
+                    className: `px-3 py-1.5 rounded-lg border font-semibold transition ${diff === d.id ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground hover:text-foreground"}`,
+                    children: d.label
+                  }, d.id)
+                )
+              ]
+            })
+          ]
+        }),
+        jsxs("div", {
+          className: "text-center flex flex-col items-center gap-3 py-2 w-full",
+          children: [
+            jsx("div", {
+              className: "px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-mono font-semibold uppercase tracking-widest",
+              children: question.cat
+            }),
+            jsx("div", {
+              className: "text-2xl md:text-5xl font-mono font-bold leading-snug py-2 text-center max-w-full",
+              dangerouslySetInnerHTML: { __html: question.prompt }
+            }),
+            question.hint && jsx("p", {
+              className: "text-xs md:text-sm text-muted-foreground max-w-xl",
+              children: question.hint
+            })
+          ]
+        }),
+        !revealed
+          ? jsx(RevealButton, { onClick: () => setRevealed(true) })
+          : jsxs("div", {
+              className: "w-full flex flex-col items-center gap-6 pt-2",
+              children: [
+                jsx("div", {
+                  className: "text-2xl md:text-5xl font-mono font-bold text-primary text-center max-w-full",
+                  dangerouslySetInnerHTML: { __html: question.answer }
+                }),
+                question.steps && question.steps.length > 0 && jsxs("div", {
+                  className: "w-full max-w-xl bg-muted/50 rounded-2xl p-6 border border-border/50 flex flex-col gap-3 text-sm md:text-base font-mono text-muted-foreground",
+                  children: [
+                    jsx("div", {
+                      className: "text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1 text-center",
+                      children: "Breakdown"
+                    }),
+                    question.steps.map((s, idx) =>
+                      jsx("div", {
+                        className: "leading-relaxed",
+                        dangerouslySetInnerHTML: { __html: s }
+                      }, idx)
+                    )
+                  ]
+                }),
+                jsx(GradeButtons, { onGrade: handleGrade })
+              ]
+            })
+      ]
+    });
+  }
+
   return [
     { id: "multiplicationDojo", label: "Multiplication Dojo (1–20)", category: "numberSense", component: MultiplicationDojo },
     { id: "make24Dojo", label: "24 / 32 Card Game", category: "numberSense", component: Make24Dojo },
     { id: "numberSenseReflexes", label: "Number Sense Reflexes (5 Games)", category: "numberSense", component: NumberSenseReflexesDojo },
+    { id: "lcmGcfDojo", label: "LCM || GCF", category: "numberSense", component: LcmGcfDojo },
     { id: "algebraicAxiomsDojo", label: "Algebraic Axioms Dojo", category: "numberSense", component: AxiomDojo },
     { id: "exponentRulesDojo", label: "Exponent Rules Dojo", category: "numberSense", component: ExponentDojo },
     { id: "logRulesDojo", label: "Logarithmic Rules Dojo", category: "numberSense", component: LogDojo },

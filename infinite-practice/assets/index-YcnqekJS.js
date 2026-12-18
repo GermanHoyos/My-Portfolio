@@ -13184,6 +13184,8 @@ function SR() {
         })]
       }),L.jsx(progUI.HomeProgressHUD, {
         progress:prog,setProgress:setProg,allModules:Hc
+      }),L.jsx(progUI.CareerRankBar, {
+        progress:prog
       }),L.jsxs("main", {
         className:"max-w-5xl mx-auto px-6 space-y-20",children:[L.jsx(Xg, {
           title:"Beginner",modules:n,delay:.2,progress:prog,icon:L.jsx(gA, {
@@ -14608,7 +14610,7 @@ function LC() {
           onClick:()=>_(!0),className:"mt-2 text-muted-foreground text-sm underline underline-offset-4",children:"Continue in portrait anyway"
         })]
       }),L.jsxs("header", {
-        className:"w-full max-w-4xl mx-auto px-6 py-8 flex items-center justify-between",children:[L.jsxs(kc, {
+        className:"practice-header w-full max-w-4xl mx-auto px-6 py-8 flex items-center justify-between",children:[L.jsxs(kc, {
           href:"/",className:"inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors font-medium",children:[L.jsx(iA, {
             size:18
           }),L.jsx("span", {
@@ -14618,24 +14620,10 @@ function LC() {
           className:"px-4 py-1.5 bg-primary/10 text-primary rounded-full text-sm font-semibold tracking-wide",children:r.label
         })]
       }),L.jsxs("main", {
-        className:"flex-1 w-full px-6 flex flex-col items-center justify-center pb-24",children:[L.jsx(progUI.PracticeProgressHUD, {
+        className:"practice-main flex-1 w-full px-6 flex flex-col items-center justify-center pb-24",children:[L.jsx(progUI.PracticeProgressHUD, {
           progress:prog,setProgress:setProg,moduleId:r.id,sessionStreak:sessionStreak,lastReward:lastReward,toast:toast
         }),L.jsxs("div", {
-          className:"mb-6 flex w-full max-w-md flex-col items-center text-center gap-1.5",children:[L.jsx("div", {
-            className:"text-xs font-bold uppercase tracking-[0.24em] text-muted-foreground",children:"Score"
-          }),L.jsx(Di.div, {
-            initial: {
-              opacity:.65,y:4,scale:.9
-            },animate: {
-              opacity:1,y:0,scale:1
-            },transition: {
-              duration:.2,ease:"easeOut"
-            },className:"font-mono text-3xl font-bold leading-none text-foreground","aria-live":"polite",children:b
-          },b)]
-        }),L.jsxs("div", {
-          className:"w-full text-center mb-6 text-muted-foreground font-medium tracking-widest text-sm uppercase",children:["Question ",m]
-        }),L.jsxs("div", {
-          className:"w-full bg-card border border-border shadow-sm rounded-3xl p-8 md:p-14 flex flex-col relative",children:[pulseKey>0&&L.jsx("div", {
+          className:"practice-card w-full bg-card border border-border shadow-sm rounded-3xl p-8 md:p-14 flex flex-col relative",children:[pulseKey>0&&L.jsx("div", {
             className:"pointer-events-none absolute inset-0 rounded-3xl card-correct-pulse"
           },pulseKey),r.component?L.jsx(r.component, {
             onGrade:isCorrect=> {

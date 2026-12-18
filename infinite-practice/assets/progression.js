@@ -13,6 +13,103 @@ export const TIERS = [
   { name: "Master", min: 1000, color: "#34d399", glow: "rgba(52,211,153,0.6)" }
 ];
 
+// =========================================================
+// HALO-INSPIRED CAREER RANK PROGRESSION (270 RANKS + HERO)
+// =========================================================
+export const CAREER_TIERS = [
+  { id: "emerald", name: "Emerald", startXp: 0, endXp: 100000, primary: "#009e52", secondary: "#00e676", bg: "rgba(0, 110, 56, 0.44)", border: "rgba(0, 196, 102, 0.8)" },
+  { id: "azure", name: "Azure", startXp: 100000, endXp: 250000, primary: "#0044cc", secondary: "#2979ff", bg: "rgba(0, 48, 155, 0.48)", border: "rgba(41, 121, 255, 0.85)" },
+  { id: "violet", name: "Violet", startXp: 250000, endXp: 450000, primary: "#6a1b9a", secondary: "#aa44ff", bg: "rgba(82, 20, 145, 0.48)", border: "rgba(170, 68, 255, 0.85)" },
+  { id: "amber", name: "Amber", startXp: 450000, endXp: 700000, primary: "#cc6600", secondary: "#ffab00", bg: "rgba(165, 85, 0, 0.46)", border: "rgba(255, 171, 0, 0.85)" },
+  { id: "magenta", name: "Magenta", startXp: 700000, endXp: 1000000, primary: "#b8005c", secondary: "#ff1a8c", bg: "rgba(150, 0, 76, 0.48)", border: "rgba(255, 26, 140, 0.85)" },
+  { id: "crimson", name: "Crimson", startXp: 1000000, endXp: 1400000, primary: "#a8000e", secondary: "#ff0018", bg: "rgba(145, 0, 12, 0.58)", border: "rgba(255, 0, 24, 0.9)" }
+];
+
+const CAREER_RANK_NAMES = [
+  "Initiate", "Proficient", "Adept",
+  "Skirmisher", "Gladiator", "Myrmidon", "Vanguard", "Centurion",
+  "Feral", "Savage", "Ferocious", "Ravager", "Ruthless", "Merciless",
+  "Predator", "Relentless", "Deadly", "Lethal", "Cataclysmic", "Extinction"
+];
+
+const MODULE_TIER_BONUS = {
+  Unranked: 0,
+  Bronze: 250,
+  Silver: 1000,
+  Gold: 2500,
+  Platinum: 5000,
+  Master: 10000
+};
+
+const TIER_RANK_GROUPS = [
+  { tier: CAREER_TIERS[0], ranks: [0, 1, 2] },       // Bronze: Initiate, Proficient, Adept
+  { tier: CAREER_TIERS[1], ranks: [3, 4, 5] },       // Silver: Skirmisher, Gladiator, Myrmidon
+  { tier: CAREER_TIERS[2], ranks: [6, 7, 8] },       // Gold: Vanguard, Centurion, Feral
+  { tier: CAREER_TIERS[3], ranks: [9, 10, 11, 12] }, // Platinum: Savage, Ferocious, Ravager, Ruthless
+  { tier: CAREER_TIERS[4], ranks: [13, 14, 15] },    // Diamond: Merciless, Predator, Relentless
+  { tier: CAREER_TIERS[5], ranks: [16, 17, 18, 19] } // Onyx: Deadly, Lethal, Cataclysmic, Extinction
+];
+
+export const ALL_CAREER_RANKS = (() => {
+  const list = [];
+  let globalIdx = 0;
+  for (const group of TIER_RANK_GROUPS) {
+    const { tier, ranks } = group;
+    const totalGrades = ranks.length * 3;
+    const span = tier.endXp - tier.startXp;
+    const perGrade = span / totalGrades;
+    for (let i = 0; i < ranks.length; i++) {
+      const r = ranks[i];
+      for (let g = 1; g <= 3; g++) {
+        const subIdx = i * 3 + (g - 1);
+        const minXp = Math.round(tier.startXp + subIdx * perGrade);
+        const maxXp = Math.round(tier.startXp + (subIdx + 1) * perGrade);
+        list.push({
+          index: globalIdx++,
+          tier,
+          rankIndex: r,
+          rankName: CAREER_RANK_NAMES[r],
+          grade: g,
+          label: CAREER_RANK_NAMES[r],
+          subLabel: `Grade ${g}`,
+          minXp,
+          maxXp
+        });
+      }
+    }
+  }
+  return list;
+})();
+
+export function getCareerStats(progress) {
+  let masteryBonus = 0;
+  let bronzePlusCount = 0;
+  for (const mod of Object.values(progress.modules || {})) {
+    const t = getTierInfo(mod.solved || 0).current.name;
+    masteryBonus += MODULE_TIER_BONUS[t] || 0;
+    if (t !== "Unranked") bronzePlusCount++;
+  }
+  const careerXp = (progress.xp || 0) + masteryBonus;
+  let current = ALL_CAREER_RANKS[0];
+  for (let i = ALL_CAREER_RANKS.length - 1; i >= 0; i--) {
+    if (careerXp >= ALL_CAREER_RANKS[i].minXp) {
+      current = ALL_CAREER_RANKS[i];
+      break;
+    }
+  }
+  const next = ALL_CAREER_RANKS[current.index + 1] || null;
+  const span = next ? (current.maxXp - current.minXp) : 1;
+  const pct = next ? Math.min(100, Math.max(0, Math.round(((careerXp - current.minXp) / span) * 100))) : 100;
+  return {
+    careerXp,
+    masteryBonus,
+    bronzePlusCount,
+    current,
+    next,
+    pct
+  };
+}
+
 export function todayKey(d = new Date()) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -656,28 +753,28 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
     }
 
     return jsxs("div", {
-      className: "w-full max-w-4xl mx-auto mb-6 flex flex-col gap-3 relative",
+      className: "w-full max-w-4xl mx-auto mb-4 sm:mb-6 flex flex-col gap-2 relative",
       children: [
         jsxs("div", {
-          className: "bg-card border border-border rounded-2xl px-6 py-4 flex flex-wrap items-center justify-between gap-4",
+          className: "bg-card border border-border rounded-2xl px-4 py-3 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4",
           children: [
             jsxs("div", {
-              className: "flex items-center gap-4 min-w-0 flex-1",
+              className: "flex items-center gap-3 sm:gap-4 min-w-0 sm:flex-1",
               children: [
                 jsx(ModuleLedMatrix, {
                   solved: modSolved,
-                  size: 48
+                  size: 44
                 }),
                 jsxs("div", {
                   className: "flex flex-col gap-2 min-w-0 flex-1 max-w-sm",
                   children: [
                     jsxs("div", {
-                      className: "flex flex-wrap items-center gap-2.5 text-xs font-mono",
+                      className: "flex flex-wrap items-center gap-2 text-xs font-mono",
                       children: [
-                        jsx("span", { className: "font-bold text-sm text-foreground", children: `LVL ${lvl.level}` }),
-                        jsx("span", { className: "px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold", children: `${progress.xp.toLocaleString()} XP` }),
+                        jsx("span", { className: "font-bold text-sm text-foreground whitespace-nowrap", children: `LVL ${lvl.level}` }),
+                        jsx("span", { className: "px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold whitespace-nowrap", children: `${progress.xp.toLocaleString()} XP` }),
                         sessionStreak > 0 && jsx("span", {
-                          className: "px-2.5 py-0.5 rounded-full font-bold",
+                          className: "px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap",
                           style: { backgroundColor: `${comboColor}22`, color: comboColor },
                           children: `${sessionStreak} streak • ${mult}x`
                         })
@@ -696,20 +793,20 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
               ]
             }),
             jsxs("div", {
-              className: "flex flex-wrap items-center gap-3 text-xs font-mono",
+              className: "flex items-center justify-between sm:justify-end gap-2 sm:gap-3 text-xs font-mono pt-1 sm:pt-0 border-t sm:border-t-0 border-border/50",
               children: [
                 jsx("span", {
-                  className: "px-2.5 py-1 rounded-lg bg-muted/50 border border-border/50 text-muted-foreground",
+                  className: "px-2.5 py-1 rounded-lg bg-muted/50 border border-border/50 text-muted-foreground whitespace-nowrap",
                   children: modTier.next ? `${modSolved}/${modTier.next.min} ${modTier.next.name}` : `${modSolved} Master`
                 }),
                 jsx("span", {
-                  className: "text-muted-foreground",
+                  className: "text-muted-foreground whitespace-nowrap",
                   children: `Today: ${todayCount}/${DAILY_GOAL}`
                 }),
                 jsx("button", {
                   type: "button",
                   onClick: toggleSound,
-                  className: "px-3 py-1.5 rounded-lg border border-border bg-background text-muted-foreground hover:text-foreground transition",
+                  className: "px-2.5 py-1 rounded-lg border border-border bg-background text-muted-foreground hover:text-foreground transition whitespace-nowrap",
                   children: progress.soundEnabled ? "SFX On" : "SFX Off"
                 })
               ]
@@ -730,10 +827,343 @@ export function createProgressionUI({ React, jsx, jsxs, LinkComponent }) {
     });
   }
 
+  function CareerEmblem({ rank }) {
+    const c1 = rank.tier.primary;
+    const c2 = rank.tier.secondary;
+    const r = rank.rankIndex;
+    const g = rank.grade;
+    const children = [];
+
+    if (r === 19) {
+      // Extinction Pinnacle: Apex Wings + Laurel + Crown Star
+      children.push(
+        jsx("path", { d: "M6 16 L18 22 L15 28 L8 25 Z M42 16 L30 22 L33 28 L40 25 Z", fill: c1 }, "w1"),
+        jsx("path", { d: "M10 26 L20 27 L17 34 L11 32 Z M38 26 L28 27 L31 34 L37 32 Z", fill: c2, opacity: "0.9" }, "w2"),
+        jsx("polygon", { points: "24,8 27,17 36,17 29,22 31,31 24,26 17,31 19,22 12,17 21,17", fill: c2 }, "star")
+      );
+    } else if (r <= 2) {
+      // Tier 1-3 (Initiate, Proficient, Adept): Diamond + inner core / bars
+      children.push(
+        jsx("polygon", { points: "24,10 36,24 24,38 12,24", fill: "none", stroke: c1, strokeWidth: "3" }, "d1"),
+        jsx("polygon", { points: "24,17 30,24 24,31 18,24", fill: c2 }, "d2")
+      );
+      if (r >= 1) children.push(jsx("circle", { cx: "24", cy: "10", r: "2", fill: c2 }, "t1"));
+      if (r === 2) children.push(jsx("circle", { cx: "24", cy: "38", r: "2", fill: c2 }, "t2"));
+    } else if (r >= 3 && r <= 7) {
+      // Tier 4-8 (Skirmisher..Centurion): Martial Chevrons + Rockers
+      const chevrons = r === 3 ? 1 : r === 4 ? 2 : 3;
+      for (let i = 0; i < chevrons; i++) {
+        const y = 12 + i * 6;
+        children.push(jsx("polyline", { points: `12,${y} 24,${y + 7} 36,${y}`, fill: "none", stroke: i === 0 ? c2 : c1, strokeWidth: "3.2", strokeLinecap: "round", strokeLinejoin: "round" }, `c${i}`));
+      }
+      if (r >= 6) {
+        const rockers = r === 6 ? 1 : 2;
+        for (let k = 0; k < rockers; k++) {
+          const y = 31 + k * 4.5;
+          children.push(jsx("path", { d: `M13,${y} Q24,${y + 5} 35,${y}`, fill: "none", stroke: c1, strokeWidth: "2.4", strokeLinecap: "round" }, `rk${k}`));
+        }
+      }
+      if (r === 7) children.push(jsx("circle", { cx: "24", cy: "10", r: "2.5", fill: c2 }, "ms"));
+    } else if (r >= 8 && r <= 13) {
+      // Tier 9-14 (Feral..Merciless): Fang / Blade Shield + Slash Bars
+      children.push(jsx("polygon", { points: "24,8 37,22 24,36 11,22", fill: "none", stroke: c1, strokeWidth: "2.8" }, "sh"));
+      const bars = Math.min(3, Math.floor((r - 8) / 2) + 1);
+      for (let i = 0; i < bars; i++) {
+        const x = 24 - (bars - 1) * 3.5 + i * 7;
+        children.push(jsx("line", { x1: x, y1: 16, x2: x, y2: 28, stroke: c2, strokeWidth: "3", strokeLinecap: "round" }, `b${i}`));
+      }
+      if ((r - 8) % 2 === 1) children.push(jsx("circle", { cx: "24", cy: "8", r: "2.2", fill: c2 }, "fc"));
+    } else if (r >= 14 && r <= 17) {
+      // Tier 15-18 (Predator..Lethal): Apex Shield + Star
+      children.push(
+        jsx("polygon", { points: "24,7 38,16 34,36 24,41 14,36 10,16", fill: "none", stroke: c1, strokeWidth: "2.8" }, "fsh"),
+        jsx("polygon", { points: "24,13 26.5,19 33,19 28,23 30,29 24,25.5 18,29 20,23 15,19 21.5,19", fill: c2 }, "fst")
+      );
+      if (r >= 16) {
+        children.push(jsx("polygon", { points: "24,10 35,17 32,33 24,37 16,33 13,17", fill: "none", stroke: c2, strokeWidth: "1.3", opacity: "0.7" }, "fsh2"));
+      }
+    } else {
+      // Tier 19-20 (Cataclysmic, Extinction): Laurel Wreath + Crown Stars
+      children.push(
+        jsx("path", { d: "M14 34 C8 26 9 14 18 10 M34 34 C40 26 39 14 30 10", fill: "none", stroke: c1, strokeWidth: "3", strokeLinecap: "round" }, "wr"),
+        jsx("polygon", { points: "24,14 26,19 31,19 27,22 28.5,27 24,24 19.5,27 21,22 17,19 22,19", fill: c2 }, "gs1")
+      );
+      if (r === 19) {
+        children.push(
+          jsx("circle", { cx: "16", cy: "25", r: "2.2", fill: c2 }, "gs2"),
+          jsx("circle", { cx: "32", cy: "25", r: "2.2", fill: c2 }, "gs3")
+        );
+      }
+    }
+
+    // Grade pips (1..3) at bottom of emblem
+    for (let i = 0; i < g; i++) {
+      const gx = 24 - (g - 1) * 4 + i * 8;
+      children.push(jsx("circle", { cx: gx, cy: 43, r: 1.8, fill: c2 }, `gp${i}`));
+    }
+
+    return jsx("svg", {
+      viewBox: "0 0 48 48",
+      width: 44,
+      height: 44,
+      className: "shrink-0",
+      children
+    });
+  }
+
+  function CareerRankBar({ progress }) {
+    const stripRef = useRef(null);
+    const [showModal, setShowModal] = useState(false);
+    const career = getCareerStats(progress);
+    const currentIdx = career.current.index;
+
+    useEffect(() => {
+      if (!showModal) return;
+      const onKey = e => {
+        if (e.key === "Escape") setShowModal(false);
+      };
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }, [showModal]);
+
+    useEffect(() => {
+      const el = stripRef.current;
+      if (!el) return;
+      const activeCard = el.querySelector(`[data-rank-idx="${currentIdx}"]`);
+      if (activeCard) {
+        const left = activeCard.offsetLeft - el.clientWidth / 2 + activeCard.clientWidth / 2;
+        el.scrollTo({ left: Math.max(0, left), behavior: "auto" });
+      }
+    }, [currentIdx]);
+
+    function scrollByCards(dir) {
+      const el = stripRef.current;
+      if (!el) return;
+      el.scrollBy({ left: dir * 320, behavior: "smooth" });
+    }
+
+    function jumpToCurrent() {
+      const el = stripRef.current;
+      if (!el) return;
+      const activeCard = el.querySelector(`[data-rank-idx="${currentIdx}"]`);
+      if (activeCard) {
+        const left = activeCard.offsetLeft - el.clientWidth / 2 + activeCard.clientWidth / 2;
+        el.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+      }
+    }
+
+    // Render a focused window around current or full 271 ranks? 271 lightweight SVG cards renders in <4ms,
+    // or we can render all 6 tier headers + all 271 ranks so scrolling ← and → lets you inspect every rank up to Onyx & Hero!
+    return jsxs("section", {
+      className: "max-w-5xl mx-auto px-6 mb-10",
+      children: [
+        jsxs("div", {
+          className: "bg-card border border-border rounded-3xl p-4 sm:p-6 flex flex-col gap-4 shadow-sm",
+          children: [
+            jsxs("div", {
+              className: "flex flex-wrap items-center justify-between gap-3",
+              children: [
+                jsxs("div", {
+                  className: "flex flex-wrap items-center gap-2.5 text-xs font-mono",
+                  children: [
+                    jsx("span", {
+                      className: `px-2.5 py-1 rounded-full font-bold uppercase tracking-widest ${career.current.tier.id === "crimson" ? "career-rank-crimson-glow" : ""}`,
+                      style: { backgroundColor: career.current.tier.bg, color: career.current.tier.secondary, border: `1px solid ${career.current.tier.border}` },
+                      children: `${career.current.tier.name} • ${career.current.rankName} ${career.current.subLabel}`
+                    }),
+                    jsx("span", {
+                      className: "text-muted-foreground",
+                      children: career.next
+                        ? `${career.careerXp.toLocaleString()} / ${career.next.minXp.toLocaleString()} Career XP`
+                        : `${career.careerXp.toLocaleString()} Career XP (Pinnacle)`
+                    }),
+                    career.masteryBonus > 0 && jsx("span", {
+                      className: "text-emerald-400 font-semibold",
+                      children: `(+${career.masteryBonus.toLocaleString()} Mastery Bonus)`
+                    })
+                  ]
+                }),
+                jsxs("div", {
+                  className: "flex items-center gap-2 text-xs font-mono",
+                  children: [
+                    jsx("button", {
+                      type: "button",
+                      onClick: () => setShowModal(true),
+                      className: "px-2.5 py-1 rounded-lg border border-border bg-background text-primary hover:text-foreground transition font-semibold",
+                      children: "All Ranks"
+                    }),
+                    jsx("button", {
+                      type: "button",
+                      onClick: jumpToCurrent,
+                      className: "px-2.5 py-1 rounded-lg border border-border bg-background text-muted-foreground hover:text-foreground transition",
+                      children: "Current"
+                    }),
+                    jsx("button", {
+                      type: "button",
+                      onClick: () => scrollByCards(-1),
+                      "aria-label": "Previous ranks",
+                      className: "px-2.5 py-1 rounded-lg border border-border bg-background text-muted-foreground hover:text-foreground transition",
+                      children: "←"
+                    }),
+                    jsx("button", {
+                      type: "button",
+                      onClick: () => scrollByCards(1),
+                      "aria-label": "Next ranks",
+                      className: "px-2.5 py-1 rounded-lg border border-border bg-background text-muted-foreground hover:text-foreground transition",
+                      children: "→"
+                    })
+                  ]
+                })
+              ]
+            }),
+
+            // Horizontal Rank Track: <-- [Rank A] [Rank B] [Rank C] -->
+            jsx("div", {
+              ref: stripRef,
+              className: "career-rank-strip",
+              children: ALL_CAREER_RANKS.map(rank => {
+                const isCurrent = rank.index === currentIdx;
+                const isUnlocked = rank.index < currentIdx;
+                return jsxs("div", {
+                  "data-rank-idx": rank.index,
+                  className: `career-rank-card ${isCurrent ? "career-rank-current" : isUnlocked ? "career-rank-unlocked" : "career-rank-locked"} ${rank.tier.id === "crimson" ? "career-rank-crimson-glow" : ""}`,
+                  style: {
+                    "--rank-bg": rank.tier.bg,
+                    "--rank-border": rank.tier.border,
+                    "--rank-color": rank.tier.primary
+                  },
+                  children: [
+                    jsx("div", {
+                      className: "font-mono uppercase tracking-widest",
+                      style: { fontSize: "10px", color: rank.tier.secondary },
+                      children: rank.tier.name
+                    }),
+                    jsx(CareerEmblem, { rank }),
+                    jsx("div", {
+                      className: "text-xs font-mono font-bold text-foreground text-center leading-tight",
+                      children: rank.rankName
+                    }),
+                    jsx("div", {
+                      className: "text-xs font-mono text-muted-foreground",
+                      children: rank.subLabel
+                    }),
+                    isCurrent && jsx("div", {
+                      className: "w-full h-1 rounded-full bg-muted overflow-hidden mt-1",
+                      children: jsx("div", {
+                        className: "h-full rounded-full",
+                        style: { width: `${career.pct}%`, backgroundColor: rank.tier.secondary }
+                      })
+                    })
+                  ]
+                }, rank.index);
+              })
+            })
+          ]
+        }),
+        showModal && jsx("div", {
+          className: "career-modal-backdrop",
+          onClick: e => {
+            if (e.target === e.currentTarget) setShowModal(false);
+          },
+          children: jsxs("div", {
+            className: "career-modal-panel bg-card border border-border rounded-3xl p-6 flex flex-col gap-6",
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-label": "All Career Ranks",
+            children: [
+              jsxs("div", {
+                className: "flex items-center justify-between gap-4 border-b border-border/50 pb-4",
+                children: [
+                  jsxs("div", {
+                    className: "flex flex-col gap-1",
+                    children: [
+                      jsx("h2", {
+                        className: "text-lg sm:text-xl font-mono font-bold text-foreground",
+                        children: "Career Rank Progression"
+                      }),
+                      jsx("p", {
+                        className: "text-xs font-mono text-muted-foreground",
+                        children: `Current: ${career.current.tier.name} ${career.current.rankName} ${career.current.subLabel} • ${career.careerXp.toLocaleString()} Career XP`
+                      })
+                    ]
+                  }),
+                  jsx("button", {
+                    type: "button",
+                    onClick: () => setShowModal(false),
+                    "aria-label": "Close all ranks popup",
+                    className: "career-modal-close",
+                    children: "✕"
+                  })
+                ]
+              }),
+              jsx("div", {
+                className: "career-modal-body flex flex-col gap-6",
+                children: CAREER_TIERS.map(tier => {
+                  const tierRanks = ALL_CAREER_RANKS.filter(r => r.tier.id === tier.id);
+                  return jsxs("div", {
+                    className: "flex flex-col gap-3",
+                    children: [
+                      jsxs("div", {
+                        className: "flex flex-wrap items-center justify-between gap-2",
+                        children: [
+                          jsx("span", {
+                            className: "text-xs font-mono font-bold uppercase tracking-widest",
+                            style: { color: tier.secondary },
+                            children: tier.name
+                          }),
+                          jsx("span", {
+                            className: "text-xs font-mono text-muted-foreground",
+                            children: `${tier.startXp.toLocaleString()} – ${tier.endXp.toLocaleString()} Career XP`
+                          })
+                        ]
+                      }),
+                      jsx("div", {
+                        className: "career-modal-grid",
+                        children: tierRanks.map(rank => {
+                          const isCurrent = rank.index === currentIdx;
+                          const isUnlocked = rank.index < currentIdx;
+                          return jsxs("div", {
+                            className: `career-rank-card career-modal-card ${isCurrent ? "career-rank-current" : isUnlocked ? "career-rank-unlocked" : "career-rank-locked"} ${tier.id === "crimson" ? "career-rank-crimson-glow" : ""}`,
+                            style: {
+                              "--rank-bg": tier.bg,
+                              "--rank-border": tier.border,
+                              "--rank-color": tier.primary
+                            },
+                            children: [
+                              jsx(CareerEmblem, { rank }),
+                              jsx("div", {
+                                className: "text-xs font-mono font-bold text-foreground text-center leading-tight",
+                                children: rank.rankName
+                              }),
+                              jsx("div", {
+                                className: "text-xs font-mono text-muted-foreground",
+                                children: rank.subLabel
+                              }),
+                              jsx("div", {
+                                className: "font-mono text-muted-foreground",
+                                style: { fontSize: "10px" },
+                                children: `${rank.minXp.toLocaleString()} XP`
+                              })
+                            ]
+                          }, rank.index);
+                        })
+                      })
+                    ]
+                  }, tier.id);
+                })
+              })
+            ]
+          })
+        })
+      ]
+    });
+  }
+
   return {
     ModuleProgressFooter,
     HomeProgressHUD,
-    PracticeProgressHUD
+    PracticeProgressHUD,
+    CareerRankBar
   };
 }
 
@@ -773,10 +1203,14 @@ export function recordAttempt(prevProgress, moduleId, moduleLabel, isCorrect, pr
     }
   };
 
+  const prevCareer = getCareerStats(prevProgress).current;
   saveProgress(nextProgress);
+  const nextCareer = getCareerStats(nextProgress).current;
 
   let milestoneText = null;
-  if (nextLvl > prevLvl) {
+  if (nextCareer.index > prevCareer.index) {
+    milestoneText = `RANK UP! ${nextCareer.tier.name} ${nextCareer.rankName} ${nextCareer.subLabel}`;
+  } else if (nextLvl > prevLvl) {
     milestoneText = `LEVEL UP! Reached Level ${nextLvl}`;
   } else if (nextTier !== prevTier) {
     milestoneText = `${moduleLabel} → ${nextTier} Mastery!`;

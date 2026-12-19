@@ -159,7 +159,7 @@
 
 /* main project links  */
 
-.project_00 {
+.project_top {
     grid-column: 2 / 10; /* start at 2 end at 10 */
     grid-row: 3 / 10;
     background-color: var(--gb0);
@@ -167,15 +167,15 @@
     line-height: 1.6;
 }
 
-.project_01 {
-    grid-column: 2 / 10;
+.project_00 {
+    grid-column: 2 / 10; /* start at 2 end at 10 */
     grid-row: 12 / 19;
     background-color: var(--gb0);
     position: relative;
     line-height: 1.6;
 }
 
-.project_02 {
+.project_01 {
     grid-column: 2 / 10;
     grid-row: 21 / 28;
     background-color: var(--gb0);
@@ -183,7 +183,7 @@
     line-height: 1.6;
 }
 
-.project_03 {
+.project_02 {
     grid-column: 2 / 10;
     grid-row: 30 / 37;
     background-color: var(--gb0);
@@ -191,7 +191,7 @@
     line-height: 1.6;
 }
 
-.project_04 {
+.project_03 {
     grid-column: 2 / 10;
     grid-row: 39 / 46;
     background-color: var(--gb0);
@@ -199,7 +199,7 @@
     line-height: 1.6;
 }
 
-.project_05 {
+.project_04 {
     grid-column: 2 / 10;
     grid-row: 48 / 55;
     background-color: var(--gb0);
@@ -207,7 +207,7 @@
     line-height: 1.6;
 }
 
-.project_06 {
+.project_05 {
     grid-column: 2 / 10;
     grid-row: 57 / 64;
     background-color: var(--gb0);
@@ -215,7 +215,7 @@
     line-height: 1.6;
 }
 
-.project_07 {
+.project_06 {
     grid-column: 2 / 10;
     grid-row: 66 / 73;
     background-color: var(--gb0);
@@ -223,7 +223,7 @@
     line-height: 1.6;
 }
 
-.project_08 {
+.project_07 {
     grid-column: 2 / 10;
     grid-row: 75 / 82;
     background-color: var(--gb0);
@@ -231,9 +231,17 @@
     line-height: 1.6;
 }
 
-.project_09 {
+.project_08 {
     grid-column: 2 / 10;
     grid-row: 84 / 91;
+    background-color: var(--gb0);
+    position: relative;
+    line-height: 1.6;
+}
+
+.project_09 {
+    grid-column: 2 / 10;
+    grid-row: 93 / 100;
     background-color: var(--gb0);
     position: relative;
     line-height: 1.6;
@@ -439,7 +447,7 @@ html.js-img-manager img.img-loaded {
 
 .ResumeDiv {
     grid-column: 2 / 10; /* start at 2 end at 10 */
-    grid-row: 93 / 95;
+    grid-row: 102 / 104;
     background-color: transparent;
     position: relative;
     line-height: 1.6;

@@ -241,48 +241,6 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
             })
           ]
         }),
-        trees.length > 0 && jsxs("div", {
-          className: "w-full bg-muted/50 border border-border/50 rounded-2xl p-4 flex flex-col items-center gap-4",
-          children: [
-            // Desktop: all trees side-by-side; Mobile: all trees stacked vertically
-            jsx("div", {
-              className: "ft-trees-row w-full",
-              children: trees.map((t, idx) =>
-                jsx("div", {
-                  className: "ft-tree-slot",
-                  children: jsx(FactorTreeNode, {
-                    node: t,
-                    onSplit: nodeId => handleSplit(idx, nodeId)
-                  })
-                }, `${t.val}-${idx}`)
-              )
-            }),
-            // Whiteboard Matching / Highest Power Rows once all trees are complete
-            trees.length >= 2 && trees.every(isTreeComplete) && (() => {
-              const vals = trees.map(t => t.val);
-              const { matchingHtml, highestHtml } = getMatchingAndHighestPower(vals);
-              const gcfVal = vals.reduce((acc, n) => gcd(acc, n));
-              const lcmVal = vals.reduce((acc, n) => lcm(acc, n));
-              return jsxs("div", {
-                className: "w-full max-w-md pt-3 border-t border-border/50 flex flex-col gap-1.5 text-center text-xs sm:text-sm font-mono",
-                children: [
-                  jsx("div", {
-                    className: "text-foreground",
-                    dangerouslySetInnerHTML: {
-                      __html: `<span class="text-muted-foreground">matching = </span>${matchingHtml}${revealed ? ` <span class="text-primary font-bold">= ${gcfVal} (GCF)</span>` : ` <span class="text-muted-foreground">= ?</span>`}`
-                    }
-                  }),
-                  jsx("div", {
-                    className: "text-foreground",
-                    dangerouslySetInnerHTML: {
-                      __html: `<span class="text-muted-foreground">highest power = </span>${highestHtml}${revealed ? ` <span class="text-primary font-bold">= ${lcmVal} (LCM)</span>` : ` <span class="text-muted-foreground">= ?</span>`}`
-                    }
-                  })
-                ]
-              });
-            })()
-          ]
-        }),
         !revealed
           ? jsx(RevealButton, { onClick: () => setRevealed(true) })
           : jsxs("div", {
@@ -502,48 +460,6 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
               className: "text-xs md:text-sm text-muted-foreground max-w-xl",
               children: question.hint
             })
-          ]
-        }),
-        trees.length > 0 && jsxs("div", {
-          className: "w-full bg-muted/50 border border-border/50 rounded-2xl p-4 flex flex-col items-center gap-4",
-          children: [
-            // Desktop: all trees side-by-side; Mobile: all trees stacked vertically
-            jsx("div", {
-              className: "ft-trees-row w-full",
-              children: trees.map((t, idx) =>
-                jsx("div", {
-                  className: "ft-tree-slot",
-                  children: jsx(FactorTreeNode, {
-                    node: t,
-                    onSplit: nodeId => handleSplit(idx, nodeId)
-                  })
-                }, `${t.val}-${idx}`)
-              )
-            }),
-            // Whiteboard Matching / Highest Power Rows once all trees are complete
-            trees.length >= 2 && trees.every(isTreeComplete) && (() => {
-              const vals = trees.map(t => t.val);
-              const { matchingHtml, highestHtml } = getMatchingAndHighestPower(vals);
-              const gcfVal = vals.reduce((acc, n) => gcd(acc, n));
-              const lcmVal = vals.reduce((acc, n) => lcm(acc, n));
-              return jsxs("div", {
-                className: "w-full max-w-md pt-3 border-t border-border/50 flex flex-col gap-1.5 text-center text-xs sm:text-sm font-mono",
-                children: [
-                  jsx("div", {
-                    className: "text-foreground",
-                    dangerouslySetInnerHTML: {
-                      __html: `<span class="text-muted-foreground">matching = </span>${matchingHtml}${revealed ? ` <span class="text-primary font-bold">= ${gcfVal} (GCF)</span>` : ` <span class="text-muted-foreground">= ?</span>`}`
-                    }
-                  }),
-                  jsx("div", {
-                    className: "text-foreground",
-                    dangerouslySetInnerHTML: {
-                      __html: `<span class="text-muted-foreground">highest power = </span>${highestHtml}${revealed ? ` <span class="text-primary font-bold">= ${lcmVal} (LCM)</span>` : ` <span class="text-muted-foreground">= ?</span>`}`
-                    }
-                  })
-                ]
-              });
-            })()
           ]
         }),
         !revealed
@@ -1728,48 +1644,6 @@ export function createNumberSenseModules({ React, jsx, jsxs, Button, EyeIcon, Ch
               className: "text-xs md:text-sm text-muted-foreground max-w-xl",
               children: question.hint
             })
-          ]
-        }),
-        trees.length > 0 && jsxs("div", {
-          className: "w-full bg-muted/50 border border-border/50 rounded-2xl p-4 flex flex-col items-center gap-4",
-          children: [
-            // Desktop: all trees side-by-side; Mobile: all trees stacked vertically
-            jsx("div", {
-              className: "ft-trees-row w-full",
-              children: trees.map((t, idx) =>
-                jsx("div", {
-                  className: "ft-tree-slot",
-                  children: jsx(FactorTreeNode, {
-                    node: t,
-                    onSplit: nodeId => handleSplit(idx, nodeId)
-                  })
-                }, `${t.val}-${idx}`)
-              )
-            }),
-            // Whiteboard Matching / Highest Power Rows once all trees are complete
-            trees.length >= 2 && trees.every(isTreeComplete) && (() => {
-              const vals = trees.map(t => t.val);
-              const { matchingHtml, highestHtml } = getMatchingAndHighestPower(vals);
-              const gcfVal = vals.reduce((acc, n) => gcd(acc, n));
-              const lcmVal = vals.reduce((acc, n) => lcm(acc, n));
-              return jsxs("div", {
-                className: "w-full max-w-md pt-3 border-t border-border/50 flex flex-col gap-1.5 text-center text-xs sm:text-sm font-mono",
-                children: [
-                  jsx("div", {
-                    className: "text-foreground",
-                    dangerouslySetInnerHTML: {
-                      __html: `<span class="text-muted-foreground">matching = </span>${matchingHtml}${revealed ? ` <span class="text-primary font-bold">= ${gcfVal} (GCF)</span>` : ` <span class="text-muted-foreground">= ?</span>`}`
-                    }
-                  }),
-                  jsx("div", {
-                    className: "text-foreground",
-                    dangerouslySetInnerHTML: {
-                      __html: `<span class="text-muted-foreground">highest power = </span>${highestHtml}${revealed ? ` <span class="text-primary font-bold">= ${lcmVal} (LCM)</span>` : ` <span class="text-muted-foreground">= ?</span>`}`
-                    }
-                  })
-                ]
-              });
-            })()
           ]
         }),
         !revealed

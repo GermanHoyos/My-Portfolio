@@ -7877,11 +7877,7 @@ function CT() {
   }
 }
 function DT() {
-  let n,i;
-  do n=ot(2,12);
-  while(n===10||n===11);
-  do i=ot(2,12);
-  while(i===10||i===11);
+  const pool=[2,3,4,5,6,7,8,9,12],n=pool[Math.floor(Math.random()*pool.length)],i=pool[Math.floor(Math.random()*pool.length)];
   return {
     prompt:`${n} × ${i} = ?`,answer:`${n*i}`
   }
